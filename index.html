@@ -6,25 +6,23 @@
   <title>语音识别与语音合成流程交互实验</title>
   <style>
     :root {
-      --bg: #eef6ff;
+      --bg: #edf5fb;
       --panel: #ffffff;
-      --panel-2: #f7fbff;
-      --ink: #10233f;
-      --muted: #62758f;
-      --line: #c9dcf4;
-      --blue: #2f6df6;
-      --blue-2: #1ba6ff;
-      --cyan: #23c4d8;
-      --violet: #7b61ff;
-      --green: #15a878;
-      --amber: #f2a51a;
-      --danger: #e45757;
-      --shadow: 0 18px 48px rgba(28, 78, 145, .12);
+      --panel-soft: #f6fafc;
+      --ink: #14324a;
+      --muted: #617587;
+      --line: #cadbe8;
+      --blue: #266dd3;
+      --cyan: #17a5b8;
+      --green: #1f9d65;
+      --gold: #d89418;
+      --red: #d55757;
+      --violet: #6d62c9;
       --radius: 8px;
+      --shadow: 0 18px 44px rgba(31, 75, 111, .13);
     }
 
     * { box-sizing: border-box; }
-
     html, body { height: 100%; }
 
     body {
@@ -33,36 +31,49 @@
       color: var(--ink);
       font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
       background:
-        linear-gradient(90deg, rgba(47,109,246,.06) 1px, transparent 1px),
-        linear-gradient(0deg, rgba(47,109,246,.06) 1px, transparent 1px),
-        linear-gradient(135deg, #f8fcff 0%, #eef6ff 48%, #e8f3ff 100%);
+        linear-gradient(90deg, rgba(38, 109, 211, .06) 1px, transparent 1px),
+        linear-gradient(0deg, rgba(38, 109, 211, .06) 1px, transparent 1px),
+        linear-gradient(135deg, #f9fcff, var(--bg));
       background-size: 28px 28px, 28px 28px, auto;
     }
 
-    button, input, textarea, select {
-      font: inherit;
-    }
-
-    button {
-      border: 0;
-      cursor: pointer;
-      color: inherit;
-    }
+    button, input, select { font: inherit; }
+    button { border: 0; cursor: pointer; color: inherit; }
 
     .app {
       display: grid;
-      grid-template-columns: minmax(340px, 1fr) minmax(700px, 2fr);
+      grid-template-columns: minmax(320px, .78fr) minmax(720px, 1.45fr);
       gap: 14px;
       height: 100vh;
       padding: 14px;
     }
 
+    .app.chat-collapsed {
+      grid-template-columns: 54px 1fr;
+    }
+
+    .app.chat-collapsed .chat-panel > :not(.chat-mini) {
+      display: none;
+    }
+
+    .chat-mini {
+      display: none;
+      height: 100%;
+      padding-top: 12px;
+      background: linear-gradient(180deg, #fff, #edf6ff);
+      place-items: start center;
+    }
+
+    .app.chat-collapsed .chat-mini {
+      display: grid;
+    }
+
     .chat-panel,
     .lab-panel {
       min-height: 0;
-      border: 1px solid rgba(142, 176, 222, .72);
+      border: 1px solid rgba(152, 180, 204, .72);
       border-radius: var(--radius);
-      background: rgba(255, 255, 255, .92);
+      background: rgba(255, 255, 255, .94);
       box-shadow: var(--shadow);
       overflow: hidden;
     }
@@ -73,42 +84,63 @@
       position: relative;
     }
 
-    .assistant-head {
+    .chat-collapse-btn {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #d3e2f0;
+      border-radius: var(--radius);
+      color: #4c657b;
+      background: #fff;
+      flex: 0 0 auto;
+    }
+
+    .assistant-head,
+    .lab-head,
+    .collapse-head,
+    .sample-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 16px 18px;
+      gap: 10px;
+    }
+
+    .assistant-head {
+      padding: 14px 16px;
       border-bottom: 1px solid var(--line);
-      background: linear-gradient(180deg, #ffffff, #f4f9ff);
+      background: linear-gradient(180deg, #fff, #f4f8fb);
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 11px;
       min-width: 0;
     }
 
     .logo {
-      width: 40px;
-      height: 40px;
+      width: 38px;
+      height: 38px;
       border-radius: 50%;
       background:
-        radial-gradient(circle at 68% 68%, #fff 0 18%, transparent 19%),
-        conic-gradient(from 210deg, #28c7f4, #356cff, #8f62ff, #28c7f4);
-      box-shadow: inset 0 0 0 7px #fff, 0 8px 18px rgba(60, 91, 210, .22);
+        radial-gradient(circle at 64% 35%, #fff 0 14%, transparent 15%),
+        conic-gradient(from 210deg, #22b7c8, #266dd3, #6d62c9, #22b7c8);
+      box-shadow: inset 0 0 0 7px #fff, 0 8px 18px rgba(35, 88, 148, .22);
       flex: 0 0 auto;
     }
+
+    h1, h2, h3, p { margin-top: 0; }
 
     .brand h1 {
       margin: 0;
       font-size: 18px;
-      line-height: 1.2;
+      line-height: 1.22;
       letter-spacing: 0;
     }
 
-    .brand p {
+    .brand p,
+    .lab-title p {
       margin: 4px 0 0;
       color: var(--muted);
       font-size: 12px;
@@ -118,48 +150,49 @@
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      white-space: nowrap;
       padding: 7px 10px;
-      border: 1px solid #d6e5f8;
+      border: 1px solid #d5e3ee;
       border-radius: 999px;
       background: #fff;
       color: var(--muted);
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 800;
+      white-space: nowrap;
     }
 
     .status-dot {
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background: var(--amber);
-      box-shadow: 0 0 0 4px rgba(242,165,26,.15);
+      background: var(--gold);
+      box-shadow: 0 0 0 4px rgba(216, 148, 24, .15);
     }
 
     .status-pill.ready .status-dot {
       background: var(--green);
-      box-shadow: 0 0 0 4px rgba(21,168,120,.15);
+      box-shadow: 0 0 0 4px rgba(31, 157, 101, .15);
+    }
+
+    .status-pill.fail .status-dot {
+      background: var(--red);
+      box-shadow: 0 0 0 4px rgba(213, 87, 87, .15);
     }
 
     .chat-scroll {
       min-height: 0;
       overflow: auto;
       padding: 18px;
-      background:
-        linear-gradient(180deg, rgba(244, 249, 255, .92), rgba(255, 255, 255, .95)),
-        var(--panel);
+      background: linear-gradient(180deg, rgba(246, 250, 252, .92), rgba(255,255,255,.95));
     }
 
     .msg-row {
       display: flex;
       align-items: flex-start;
       gap: 10px;
-      margin-bottom: 16px;
+      margin-bottom: 15px;
     }
 
-    .msg-row.user {
-      justify-content: flex-end;
-    }
+    .msg-row.user { justify-content: flex-end; }
 
     .avatar {
       width: 28px;
@@ -168,22 +201,22 @@
       place-items: center;
       border-radius: 50%;
       color: #fff;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 900;
       background: linear-gradient(135deg, var(--blue), var(--violet));
       flex: 0 0 auto;
     }
 
     .msg-row.ai .avatar {
+      border: 1px solid #dce7ef;
       background: #fff;
-      border: 1px solid #dbe8f8;
     }
 
-    .avatar .mini-logo {
-      width: 20px;
-      height: 20px;
+    .mini-logo {
+      width: 19px;
+      height: 19px;
       border-radius: 50%;
-      background: conic-gradient(from 210deg, #28c7f4, #356cff, #8f62ff, #28c7f4);
+      background: conic-gradient(from 210deg, #22b7c8, #266dd3, #6d62c9, #22b7c8);
     }
 
     .bubble {
@@ -197,30 +230,30 @@
 
     .ai .bubble {
       background: #fff;
-      border: 1px solid #e5edf8;
+      border: 1px solid #e4edf3;
     }
 
     .user .bubble {
       color: #fff;
-      background: linear-gradient(135deg, #2f6df6, #9b75ff);
+      background: linear-gradient(135deg, var(--blue), var(--violet));
     }
 
     .voice-stage {
-      padding: 18px 18px 14px;
+      padding: 16px;
       border-top: 1px solid var(--line);
-      background: linear-gradient(180deg, #ffffff, #f5faff);
+      background: linear-gradient(180deg, #fff, #f5f9fc);
     }
 
     .heard {
-      min-height: 58px;
+      min-height: 54px;
       text-align: center;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     .heard strong {
       display: block;
       color: var(--blue);
-      font-size: clamp(21px, 2.2vw, 32px);
+      font-size: clamp(20px, 2.1vw, 30px);
       line-height: 1.22;
       letter-spacing: 0;
     }
@@ -228,37 +261,34 @@
     .heard span {
       display: block;
       margin-top: 4px;
-      color: #9aaabd;
+      color: #8295a6;
       font-size: 13px;
     }
 
     .wave-wrap {
-      position: relative;
-      height: 48px;
-      margin: 0 12px 12px;
+      height: 42px;
       display: flex;
       align-items: center;
       justify-content: center;
-      overflow: hidden;
+      margin-bottom: 11px;
     }
 
     .wave {
       width: min(300px, 92%);
-      height: 34px;
+      height: 32px;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 4px;
-      filter: drop-shadow(0 8px 12px rgba(47, 109, 246, .2));
     }
 
     .bar {
       width: 4px;
       height: 12px;
       border-radius: 999px;
-      background: linear-gradient(180deg, #25c4df, #7468ff);
+      background: linear-gradient(180deg, #22b7c8, #6d62c9);
       animation: idleWave 1.4s ease-in-out infinite;
-      opacity: .7;
+      opacity: .72;
     }
 
     .bar:nth-child(2n) { animation-delay: -.2s; }
@@ -277,7 +307,7 @@
       gap: 10px;
       align-items: center;
       padding: 10px;
-      border: 1px solid #d7e5f6;
+      border: 1px solid #d7e4ee;
       border-radius: 999px;
       background: #fff;
     }
@@ -288,27 +318,27 @@
       display: grid;
       place-items: center;
       border-radius: 50%;
-      color: #51647d;
-      background: #f1f6ff;
-      transition: transform .18s ease, background .18s ease, color .18s ease;
+      color: #526779;
+      background: #edf5fb;
+      transition: transform .18s ease, background .18s ease;
     }
 
     .icon-btn:hover { transform: translateY(-1px); }
 
     .mic-btn {
       color: #fff;
-      background: linear-gradient(135deg, #25bde0, #725dff);
-      box-shadow: 0 10px 22px rgba(47, 109, 246, .25);
+      background: linear-gradient(135deg, #22b7c8, #6d62c9);
+      box-shadow: 0 10px 22px rgba(38, 109, 211, .24);
     }
 
     .mic-btn.recording {
       animation: pulseMic 1s ease-in-out infinite;
-      background: linear-gradient(135deg, #e95a7a, #725dff);
+      background: linear-gradient(135deg, #d55757, #6d62c9);
     }
 
     @keyframes pulseMic {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(233,90,122,.28); }
-      50% { box-shadow: 0 0 0 12px rgba(233,90,122,0); }
+      0%, 100% { box-shadow: 0 0 0 0 rgba(213, 87, 87, .28); }
+      50% { box-shadow: 0 0 0 12px rgba(213, 87, 87, 0); }
     }
 
     .text-entry {
@@ -336,49 +366,23 @@
       border-radius: 50%;
       color: #fff;
       background: var(--blue);
-    }
-
-    .hint-chip {
-      position: absolute;
-      left: 18px;
-      bottom: 132px;
-      max-width: calc(100% - 36px);
-      display: grid;
-      grid-template-columns: 32px 1fr;
-      gap: 10px;
-      align-items: center;
-      padding: 10px 12px;
-      border: 1px solid #d9e7f7;
-      border-radius: var(--radius);
-      background: rgba(255,255,255,.96);
-      box-shadow: 0 12px 28px rgba(24,68,130,.12);
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .bulb {
-      width: 30px;
-      height: 30px;
-      display: grid;
-      place-items: center;
-      border-radius: 50%;
-      color: #fff;
-      background: linear-gradient(135deg, #ffd24b, #ff9b2f);
+      flex: 0 0 auto;
     }
 
     .lab-panel {
       display: grid;
-      grid-template-rows: auto auto 1fr;
+      grid-template-rows: auto 1fr auto;
+      position: relative;
+    }
+
+    .lab-panel.head-collapsed {
+      grid-template-rows: 42px 1fr auto;
     }
 
     .lab-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      padding: 14px 16px;
+      padding: 12px 14px;
       border-bottom: 1px solid var(--line);
-      background: rgba(255,255,255,.9);
+      background: rgba(255,255,255,.93);
     }
 
     .lab-title h2 {
@@ -387,17 +391,12 @@
       letter-spacing: 0;
     }
 
-    .lab-title p {
-      margin: 4px 0 0;
-      color: var(--muted);
-      font-size: 12px;
-    }
-
     .toolbar {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
       justify-content: flex-end;
+      align-items: center;
     }
 
     .btn {
@@ -406,11 +405,11 @@
       justify-content: center;
       gap: 7px;
       min-height: 34px;
-      padding: 8px 12px;
-      border: 1px solid #d3e2f6;
+      padding: 8px 11px;
+      border: 1px solid #d2e1ed;
       border-radius: var(--radius);
       background: #fff;
-      color: #425873;
+      color: #42586d;
       font-size: 13px;
       font-weight: 800;
       white-space: nowrap;
@@ -419,137 +418,202 @@
     .btn.primary {
       border-color: transparent;
       color: #fff;
-      background: linear-gradient(135deg, var(--blue), var(--blue-2));
+      background: linear-gradient(135deg, var(--blue), var(--cyan));
     }
 
     .btn.good {
       border-color: transparent;
       color: #fff;
-      background: linear-gradient(135deg, #12a579, #20bfd0);
+      background: linear-gradient(135deg, var(--green), var(--cyan));
     }
 
-    .config {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(150px, 1fr)) minmax(220px, 1.25fr);
-      gap: 10px;
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--line);
-      background: linear-gradient(180deg, #f9fcff, #f1f8ff);
+    .btn.icon-only,
+    .collapse-tab {
+      width: 34px;
+      height: 34px;
+      padding: 0;
     }
 
-    .field {
-      display: grid;
-      gap: 5px;
-      min-width: 0;
+    .lab-panel.head-collapsed .lab-title,
+    .lab-panel.head-collapsed .toolbar .btn:not(.collapse-tab) {
+      display: none;
     }
 
-    .field label {
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 800;
-    }
-
-    select {
-      width: 100%;
-      min-width: 0;
-      height: 36px;
-      border: 1px solid #cfe0f4;
-      border-radius: var(--radius);
-      outline: 0;
-      background: #fff;
-      color: var(--ink);
-      padding: 0 10px;
-    }
-
-    .effect-box {
-      min-height: 36px;
-      padding: 8px 10px;
-      border: 1px solid #cfe0f4;
-      border-radius: var(--radius);
-      background: #fff;
-      color: var(--muted);
-      font-size: 12px;
-      line-height: 1.45;
+    .lab-panel.head-collapsed .lab-head {
+      justify-content: flex-end;
+      padding: 4px 8px;
     }
 
     .workspace {
       min-height: 0;
       display: grid;
-      grid-template-columns: 190px 1fr 260px;
+      grid-template-columns: 220px 1fr 286px;
       gap: 12px;
       padding: 12px;
+      transition: grid-template-columns .2s ease;
     }
+
+    .workspace.palette-collapsed { grid-template-columns: 42px 1fr 286px; }
+    .workspace.inspector-collapsed { grid-template-columns: 220px 1fr 42px; }
+    .workspace.palette-collapsed.inspector-collapsed { grid-template-columns: 42px 1fr 42px; }
 
     .palette,
     .inspector {
       min-height: 0;
-      overflow: auto;
+      overflow: hidden;
       border: 1px solid var(--line);
       border-radius: var(--radius);
-      background: rgba(255,255,255,.86);
+      background: rgba(255,255,255,.88);
     }
 
-    .side-head {
+    .palette,
+    .inspector {
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .collapse-head {
       position: sticky;
       top: 0;
       z-index: 3;
-      padding: 10px 12px;
+      min-height: 42px;
+      padding: 8px 9px 8px 12px;
       border-bottom: 1px solid var(--line);
       background: #fff;
       font-size: 13px;
       font-weight: 900;
     }
 
+    .collapsed .collapse-title,
+    .collapsed .palette-list,
+    .collapsed .inspector-body {
+      display: none;
+    }
+
+    .collapsed .collapse-head {
+      height: 100%;
+      padding: 8px 4px;
+      align-items: flex-start;
+      justify-content: center;
+      border-bottom: 0;
+    }
+
+    .collapsed .collapse-toggle {
+      transform: rotate(180deg);
+    }
+
+    .collapse-toggle {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border-radius: 7px;
+      color: #426077;
+      background: #edf5fb;
+      flex: 0 0 auto;
+    }
+
+    .palette-list,
+    .inspector-body {
+      min-height: 0;
+      overflow: auto;
+      padding: 10px;
+    }
+
     .palette-list {
       display: grid;
       gap: 8px;
-      padding: 10px;
+      align-content: start;
     }
 
     .palette-node {
-      display: grid;
-      gap: 4px;
-      padding: 10px;
-      border: 1px solid #d8e7f8;
+      border: 1px solid #d8e6f0;
       border-radius: var(--radius);
-      background: linear-gradient(180deg, #fff, #f5faff);
+      background: linear-gradient(180deg, #fff, #f6fafc);
       cursor: grab;
       user-select: none;
+      overflow: hidden;
+    }
+
+    .palette-node-top {
+      display: grid;
+      grid-template-columns: 42px 1fr;
+      gap: 9px;
+      align-items: center;
+      padding: 9px;
     }
 
     .palette-node strong {
+      display: block;
       font-size: 13px;
       line-height: 1.25;
     }
 
-    .palette-node span {
+    .palette-node small {
+      display: block;
+      margin-top: 3px;
       color: var(--muted);
       font-size: 11px;
+      line-height: 1.35;
     }
+
+    .palette-info {
+      display: none;
+      padding: 9px;
+      border-top: 1px solid #e4edf3;
+      color: var(--muted);
+      background: #f8fbfd;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .palette-node.open .palette-info { display: block; }
 
     .stage-wrap {
       position: relative;
       min-height: 0;
-      overflow: hidden;
-      border: 1px solid #bdd5f0;
+      overflow: auto;
+      border: 1px solid #bcd2e2;
       border-radius: var(--radius);
       background:
-        linear-gradient(90deg, rgba(47,109,246,.06) 1px, transparent 1px),
-        linear-gradient(0deg, rgba(47,109,246,.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(38,109,211,.055) 1px, transparent 1px),
+        linear-gradient(0deg, rgba(38,109,211,.055) 1px, transparent 1px),
         #f8fcff;
       background-size: 24px 24px, 24px 24px, auto;
     }
 
+    .stage-canvas {
+      position: relative;
+      min-width: 1120px;
+      min-height: 820px;
+      height: 100%;
+    }
+
+    .lane-band {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      height: 196px;
+      border: 1px dashed rgba(94, 127, 152, .32);
+      border-radius: var(--radius);
+      background: rgba(255,255,255,.36);
+      pointer-events: none;
+    }
+
+    .lane-band.asr { top: 44px; }
+    .lane-band.dialog { top: 314px; }
+    .lane-band.tts { top: 584px; }
+
     .lane-label {
       position: absolute;
-      left: 14px;
+      left: 24px;
       z-index: 2;
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 5px 8px;
+      padding: 5px 9px;
       border-radius: 999px;
-      background: rgba(255,255,255,.92);
+      background: rgba(255,255,255,.94);
       color: #49627f;
       font-size: 12px;
       font-weight: 900;
@@ -557,9 +621,37 @@
       pointer-events: none;
     }
 
-    .lane-label.asr { top: 12px; }
-    .lane-label.dialog { top: 43%; }
-    .lane-label.tts { bottom: 12px; }
+    .lane-label.asr { top: 20px; }
+    .lane-label.dialog { top: 290px; }
+    .lane-label.tts { top: 560px; }
+
+    .empty-hint {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      z-index: 3;
+      width: min(430px, calc(100% - 40px));
+      padding: 16px;
+      border: 1px dashed #a8c6dc;
+      border-radius: var(--radius);
+      background: rgba(255,255,255,.92);
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.6;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 14px 36px rgba(31,75,111,.08);
+    }
+
+    .empty-hint strong {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--ink);
+      font-size: 15px;
+    }
+
+    .stage-canvas.has-nodes .empty-hint {
+      display: none;
+    }
 
     .flow-svg {
       position: absolute;
@@ -573,11 +665,10 @@
 
     .edge {
       fill: none;
-      stroke: rgba(57, 109, 206, .76);
+      stroke: rgba(48, 103, 176, .76);
       stroke-width: 3;
       stroke-linecap: round;
       stroke-dasharray: 8 8;
-      filter: drop-shadow(0 2px 3px rgba(47,109,246,.16));
       animation: dashMove 1.1s linear infinite paused;
     }
 
@@ -587,7 +678,7 @@
     }
 
     .edge.ghost {
-      stroke: rgba(122, 144, 172, .55);
+      stroke: rgba(106, 129, 150, .55);
       stroke-width: 2;
     }
 
@@ -595,15 +686,288 @@
       to { stroke-dashoffset: -32; }
     }
 
+    .node {
+      position: absolute;
+      z-index: 5;
+      width: 126px;
+      min-height: 132px;
+      display: none;
+      justify-items: center;
+      gap: 6px;
+      cursor: grab;
+      user-select: none;
+      color: var(--ink);
+    }
+
+    .node.on-canvas {
+      display: grid;
+    }
+
+    .node-visual {
+      position: relative;
+      width: 78px;
+      height: 72px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #c7dceb;
+      border-radius: 16px 16px 8px 8px;
+      background: linear-gradient(180deg, #fff, #eff7fb);
+      box-shadow: 0 12px 26px rgba(30, 73, 132, .1);
+      transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+    }
+
+    .node:hover .node-visual,
+    .node.active .node-visual {
+      border-color: var(--blue);
+      box-shadow: 0 16px 36px rgba(38,109,211,.18);
+      transform: translateY(-2px);
+    }
+
+    .node.processing .node-visual {
+      border-color: var(--green);
+      box-shadow: 0 0 0 4px rgba(31,157,101,.12), 0 16px 36px rgba(38,109,211,.18);
+    }
+
+    .node.asr .node-visual { background: linear-gradient(180deg, #fff, #edf7fb); }
+    .node.dialog .node-visual { background: linear-gradient(180deg, #fff, #f3f0fb); }
+    .node.tts .node-visual { background: linear-gradient(180deg, #fff, #f0faf4); }
+
+    .node-title {
+      width: 126px;
+      min-height: 34px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      text-align: center;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 900;
+      line-height: 1.25;
+      letter-spacing: 0;
+    }
+
+    .node svg,
+    .node-icon svg,
+    .icon {
+      width: 22px;
+      height: 22px;
+      display: inline-block;
+      vertical-align: -5px;
+    }
+
+    .node-visual svg {
+      width: 36px;
+      height: 36px;
+      color: #266dd3;
+      stroke-width: 1.9;
+    }
+
+    .node.dialog .node-visual svg { color: var(--violet); }
+    .node.tts .node-visual svg { color: var(--green); }
+
+    .model-toggle {
+      position: absolute;
+      left: 50%;
+      bottom: -14px;
+      width: 26px;
+      height: 26px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #cbddea;
+      border-radius: 50%;
+      color: #3f617c;
+      background: #fff;
+      box-shadow: 0 8px 16px rgba(31,75,111,.12);
+      transform: translateX(-50%);
+      z-index: 7;
+    }
+
+    .model-toggle:hover { background: #edf5fb; }
+
+    .node-data {
+      position: absolute;
+      left: 50%;
+      top: 108px;
+      z-index: 9;
+      width: 212px;
+      display: none;
+      padding: 9px;
+      border: 1px solid #cde0ec;
+      border-radius: var(--radius);
+      background: rgba(255,255,255,.98);
+      color: #405a70;
+      box-shadow: 0 14px 34px rgba(25,72,132,.16);
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    .node-data.show {
+      display: block;
+    }
+
+    .node-data h4 {
+      margin: 0 0 6px;
+      font-size: 12px;
+      color: var(--ink);
+    }
+
+    .node-data-flow {
+      display: grid;
+      grid-template-columns: 1fr 20px 1fr;
+      gap: 5px;
+      align-items: center;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
+    .node-data-cell {
+      min-height: 42px;
+      display: grid;
+      place-items: center;
+      padding: 6px;
+      border-radius: 7px;
+      background: #f2f8fc;
+      text-align: center;
+    }
+
+    .node-data-arrow {
+      color: var(--blue);
+      font-weight: 900;
+      text-align: center;
+    }
+
+    .node-data small {
+      display: block;
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.35;
+    }
+
+    .handle {
+      position: absolute;
+      top: 36px;
+      width: 13px;
+      height: 13px;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      background: var(--blue);
+      box-shadow: 0 0 0 2px rgba(38,109,211,.25);
+      cursor: crosshair;
+      z-index: 8;
+    }
+
+    .handle.in { left: 0; }
+    .handle.out { right: 0; }
+
+    .tooltip,
+    .model-pop,
+    .log-pop {
+      position: absolute;
+      z-index: 30;
+      width: 286px;
+      display: none;
+      padding: 12px;
+      border: 1px solid #cde0ec;
+      border-radius: var(--radius);
+      background: rgba(255,255,255,.98);
+      box-shadow: 0 18px 48px rgba(25,72,132,.18);
+    }
+
+    .tooltip {
+      pointer-events: none;
+    }
+
+    .tooltip.show,
+    .model-pop.show,
+    .log-pop.show { display: block; }
+
+    .tooltip h4,
+    .model-pop h4,
+    .log-pop h4 {
+      margin: 0 0 7px;
+      font-size: 14px;
+      line-height: 1.25;
+    }
+
+    .tooltip p,
+    .model-pop p,
+    .log-pop p {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .io {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .io div {
+      padding: 7px;
+      border-radius: 7px;
+      background: #f3f8fb;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
+    .io b {
+      display: block;
+      margin-bottom: 3px;
+      color: #315070;
+    }
+
+    .model-options {
+      display: grid;
+      gap: 7px;
+      margin-top: 8px;
+    }
+
+    .model-option {
+      display: grid;
+      grid-template-columns: 18px 1fr;
+      gap: 7px;
+      align-items: start;
+      padding: 8px;
+      border: 1px solid #e0eaf2;
+      border-radius: 7px;
+      background: #f8fbfd;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .model-option input { margin-top: 2px; }
+
+    .model-option strong {
+      display: block;
+      color: var(--ink);
+      font-size: 12px;
+    }
+
+    .model-copy {
+      display: block;
+      color: var(--ink);
+    }
+
+    .model-desc {
+      display: none;
+      margin-top: 3px;
+      color: var(--muted);
+    }
+
+    .model-pop.expanded .model-desc { display: block; }
+
     .packet {
       position: absolute;
-      z-index: 4;
+      z-index: 6;
       display: none;
       align-items: center;
       gap: 6px;
-      max-width: 190px;
+      max-width: 230px;
       padding: 7px 9px;
-      border: 1px solid #cde0f4;
+      border: 1px solid #cde0ec;
       border-radius: 999px;
       background: #fff;
       color: #315070;
@@ -623,142 +987,19 @@
       to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
     }
 
-    .node {
-      position: absolute;
-      z-index: 5;
-      width: 150px;
-      min-height: 74px;
-      padding: 10px 12px;
-      border: 1px solid #c8daf0;
-      border-radius: var(--radius);
-      background: linear-gradient(180deg, #ffffff, #f6fbff);
-      box-shadow: 0 12px 30px rgba(25,72,132,.1);
-      cursor: grab;
-      user-select: none;
-      transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
-    }
-
-    .node:hover,
-    .node.active {
-      border-color: var(--blue);
-      box-shadow: 0 16px 36px rgba(47,109,246,.18);
-    }
-
-    .node.processing {
-      transform: translateY(-2px);
-      border-color: var(--green);
-      box-shadow: 0 0 0 4px rgba(21,168,120,.12), 0 16px 36px rgba(47,109,246,.18);
-    }
-
-    .node h3 {
-      margin: 0 0 6px;
-      font-size: 14px;
-      letter-spacing: 0;
-      line-height: 1.25;
-    }
-
-    .node p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 11px;
-      line-height: 1.35;
-    }
-
-    .node .tag {
-      position: absolute;
-      top: -10px;
-      left: 10px;
-      padding: 2px 6px;
-      border-radius: 999px;
-      color: #fff;
-      background: var(--blue);
-      font-size: 10px;
-      font-weight: 900;
-    }
-
-    .node.tts .tag { background: var(--green); }
-    .node.dialog .tag { background: var(--violet); }
-
-    .handle {
-      position: absolute;
-      top: 50%;
-      width: 13px;
-      height: 13px;
-      border: 2px solid #fff;
-      border-radius: 50%;
-      background: var(--blue);
-      box-shadow: 0 0 0 2px rgba(47,109,246,.25);
-      transform: translateY(-50%);
-      cursor: crosshair;
-    }
-
-    .handle.in { left: -7px; }
-    .handle.out { right: -7px; }
-
-    .tooltip {
-      position: absolute;
-      z-index: 20;
-      width: 260px;
-      display: none;
-      padding: 12px;
-      border: 1px solid #cde0f4;
-      border-radius: var(--radius);
-      background: rgba(255,255,255,.98);
-      box-shadow: 0 18px 48px rgba(25,72,132,.18);
-      pointer-events: none;
-    }
-
-    .tooltip.show { display: block; }
-
-    .tooltip h4 {
-      margin: 0 0 7px;
-      font-size: 14px;
-    }
-
-    .tooltip p {
-      margin: 0 0 8px;
-      color: var(--muted);
-      font-size: 12px;
-      line-height: 1.45;
-    }
-
-    .io {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    .io div {
-      padding: 7px;
-      border-radius: 7px;
-      background: #f3f8ff;
-      font-size: 11px;
-      line-height: 1.35;
-    }
-
-    .io b {
-      display: block;
-      margin-bottom: 3px;
-      color: #315070;
-    }
-
-    .inspector-body {
-      display: grid;
-      gap: 10px;
-      padding: 10px;
-    }
-
     .card {
-      border: 1px solid #d7e6f8;
+      border: 1px solid #d7e6f0;
       border-radius: var(--radius);
       background: #fff;
       overflow: hidden;
+      margin-bottom: 10px;
     }
 
-    .card h3 {
+    .card h3,
+    .sample-panel h3 {
       margin: 0;
       padding: 10px 11px;
-      border-bottom: 1px solid #e5eef9;
+      border-bottom: 1px solid #e5eef4;
       font-size: 13px;
     }
 
@@ -769,20 +1010,29 @@
       line-height: 1.55;
     }
 
+    .effect-box {
+      padding: 9px;
+      border-left: 3px solid var(--blue);
+      border-radius: 6px;
+      background: #f2f8fc;
+      color: #405a70;
+    }
+
     .log {
       display: grid;
       gap: 7px;
-      max-height: 230px;
+      max-height: 260px;
       overflow: auto;
     }
 
     .log-item {
       display: grid;
-      gap: 2px;
+      gap: 3px;
       padding: 8px;
-      border: 1px solid #e1ebf8;
+      border: 1px solid #e1ebf2;
       border-radius: 7px;
-      background: #f8fbff;
+      background: #f8fbfd;
+      text-align: left;
     }
 
     .log-item strong {
@@ -793,62 +1043,112 @@
     .log-item span {
       color: var(--muted);
       font-size: 11px;
+      line-height: 1.45;
     }
 
-    .sample-grid {
-      display: grid;
-      gap: 7px;
-    }
-
-    .sample-link {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      min-height: 32px;
-      padding: 7px 8px;
-      border: 1px solid #e1ebf8;
-      border-radius: 7px;
-      color: #315070;
-      background: #f8fbff;
-      text-decoration: none;
-      font-size: 12px;
-      font-weight: 800;
-    }
+    .log-item:hover { border-color: #bcd6e8; }
 
     .notice {
       padding: 8px;
-      border-left: 3px solid var(--amber);
-      background: #fff9ea;
+      border-left: 3px solid var(--gold);
+      background: #fff8e9;
       color: #76581c;
       border-radius: 6px;
     }
 
-    .icon {
-      width: 18px;
-      height: 18px;
-      display: inline-block;
-      vertical-align: -4px;
+    .sample-panel {
+      min-height: 0;
+      border-top: 1px solid var(--line);
+      background: rgba(255,255,255,.94);
     }
 
-    @media (max-width: 1080px) {
+    .sample-panel.collapsed .sample-body { display: none; }
+    .sample-panel.collapsed .sample-toggle { transform: rotate(180deg); }
+
+    .sample-head {
+      min-height: 42px;
+      padding: 7px 12px;
+    }
+
+    .sample-head h3 {
+      padding: 0;
+      border-bottom: 0;
+    }
+
+    .sample-body {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      max-height: 168px;
+      overflow: auto;
+      padding: 0 12px 12px;
+    }
+
+    .sample-card {
+      display: grid;
+      gap: 6px;
+      align-content: start;
+      min-height: 86px;
+      padding: 9px;
+      border: 1px solid #dbe8f0;
+      border-radius: var(--radius);
+      background: #f8fbfd;
+      text-align: left;
+    }
+
+    .sample-card strong {
+      color: var(--ink);
+      font-size: 12px;
+    }
+
+    .sample-card span {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .sample-card audio {
+      width: 100%;
+      height: 30px;
+    }
+
+    @media (max-width: 1180px) {
       body { overflow: auto; }
       .app {
         height: auto;
         min-height: 100vh;
         grid-template-columns: 1fr;
       }
-      .chat-panel { min-height: 720px; }
+      .chat-panel { min-height: 680px; }
       .lab-panel { min-height: 820px; }
-      .workspace { grid-template-columns: 160px 1fr; }
-      .inspector { grid-column: 1 / -1; }
-      .config { grid-template-columns: 1fr 1fr; }
+      .workspace { grid-template-columns: 190px 1fr; }
+      .workspace.palette-collapsed { grid-template-columns: 42px 1fr; }
+      .workspace.inspector-collapsed { grid-template-columns: 190px 1fr; }
+      .inspector { grid-column: 1 / -1; min-height: 210px; }
+      .workspace.inspector-collapsed .inspector { min-height: 42px; }
+      .sample-body { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 720px) {
+      .app { padding: 8px; }
+      .lab-head { align-items: flex-start; flex-direction: column; }
+      .workspace,
+      .workspace.palette-collapsed,
+      .workspace.inspector-collapsed {
+        grid-template-columns: 1fr;
+      }
+      .palette.collapsed,
+      .inspector.collapsed { min-height: 42px; }
+      .sample-body { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <main class="app">
+  <main id="app" class="app">
     <section class="chat-panel" aria-label="语音助手前端">
+      <button id="chatMini" class="chat-mini" title="展开对话界面" aria-label="展开对话界面">
+        <span class="logo" aria-hidden="true"></span>
+      </button>
       <header class="assistant-head">
         <div class="brand">
           <div class="logo" aria-hidden="true"></div>
@@ -861,12 +1161,15 @@
           <span class="status-dot"></span>
           <span>等待授权</span>
         </div>
+        <button id="chatCollapse" class="chat-collapse-btn" title="收起对话界面" aria-label="收起对话界面">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
       </header>
 
       <div id="chatScroll" class="chat-scroll">
         <div class="msg-row ai">
           <div class="avatar"><span class="mini-logo"></span></div>
-          <div class="bubble">欢迎进入语音交互实验。请先在右侧点击“自动搭建推荐流程”，再点击麦克风或输入一句话，我会同步展示声音如何变成文字、文字如何变成语音。</div>
+          <div class="bubble">欢迎进入语音交互实验。右侧节点现在按教材流程图展示：图标代表处理环节，名称在图标正下方，悬停可看输入输出。</div>
         </div>
         <div class="msg-row user">
           <div class="bubble">语音识别和语音合成分别做了什么？</div>
@@ -874,21 +1177,14 @@
         </div>
         <div class="msg-row ai">
           <div class="avatar"><span class="mini-logo"></span></div>
-          <div class="bubble">语音识别把声音信号转成文字；语音合成把回复文本转成可听声音。你可以更换模型配置，观察置信度、韵律和音色的变化。</div>
+          <div class="bubble">语音识别把声音信号转成文字；语音合成把回复文本转成可听声音。声学模型、韵律处理和语音库可以在对应节点里选择。</div>
         </div>
-      </div>
-
-      <div class="hint-chip">
-        <div class="bulb">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M8.5 14.5A6 6 0 1 1 15.5 14c-.9.7-1.5 1.7-1.5 3h-4c0-1.2-.6-2.1-1.5-2.5Z"/></svg>
-        </div>
-        <div id="smartHint">提示：推荐流程是“声音输入 → 信号预处理 → 特征提取 → 声学模型 → 语言模型 → 对话系统 → 语言处理 → 韵律处理 → 单元拼接 → 语音输出”。</div>
       </div>
 
       <footer id="voiceStage" class="voice-stage">
         <div class="heard">
           <strong id="heardText">准备好了吗？</strong>
-          <span id="heardSub">允许麦克风后，可实时体验语音输入</span>
+          <span id="heardSub">建议通过本地 localhost 打开，麦克风权限更稳定</span>
         </div>
         <div class="wave-wrap" aria-hidden="true">
           <div class="wave">
@@ -915,11 +1211,11 @@
       </footer>
     </section>
 
-    <section class="lab-panel" aria-label="节点拖动与流程展示">
+    <section id="labPanel" class="lab-panel" aria-label="节点拖动与流程展示">
       <header class="lab-head">
         <div class="lab-title">
           <h2>语音识别与语音合成节点实验台</h2>
-          <p>拖动节点，连接圆点，启动数据流，观察输入输出变化</p>
+          <p id="effectBox">当前配置：清晰语音特征、开心、亲切教师。</p>
         </div>
         <div class="toolbar">
           <button id="autoBtn" class="btn primary">
@@ -934,65 +1230,51 @@
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 16H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
             清空连线
           </button>
+          <button id="headToggle" class="btn icon-only collapse-tab" title="收起标题和模型说明" aria-label="收起标题和模型说明">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+          </button>
         </div>
       </header>
 
-      <div class="config">
-        <div class="field">
-          <label for="acousticModel">识别声学模型</label>
-          <select id="acousticModel">
-            <option value="standard">通用中文模型</option>
-            <option value="noise">噪声鲁棒模型</option>
-            <option value="accent">口音适应模型</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="speechProcess">合成语音处理</label>
-          <select id="speechProcess">
-            <option value="clear">清晰朗读</option>
-            <option value="emotion">情感韵律</option>
-            <option value="fast">低延迟流式</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="voiceLibrary">合成语音库</label>
-          <select id="voiceLibrary">
-            <option value="female">青年女声库</option>
-            <option value="teen">少年男声库</option>
-            <option value="teacher">课堂助手音库</option>
-          </select>
-        </div>
-        <div class="effect-box" id="effectBox">当前配置：通用识别、清晰朗读、青年女声。适合观察标准流程。</div>
-      </div>
-
-      <div class="workspace">
-        <aside class="palette">
-          <div class="side-head">可拖动节点</div>
+      <div id="workspace" class="workspace">
+        <aside id="palettePanel" class="palette">
+          <div class="collapse-head">
+            <span class="collapse-title">节点信息简介</span>
+            <button id="paletteToggle" class="collapse-toggle" title="收起/展开节点信息简介" aria-label="收起或展开节点信息简介">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+          </div>
           <div id="paletteList" class="palette-list"></div>
         </aside>
 
         <div id="stage" class="stage-wrap">
-          <div class="lane-label asr">ASR 语音识别链路</div>
-          <div class="lane-label dialog">对话理解与回复</div>
-          <div class="lane-label tts">TTS 语音合成链路</div>
-          <svg id="flowSvg" class="flow-svg"></svg>
-          <div id="packet" class="packet">数据包</div>
-          <div id="tooltip" class="tooltip"></div>
+          <div id="stageCanvas" class="stage-canvas">
+            <div class="lane-band asr"></div>
+            <div class="lane-band dialog"></div>
+            <div class="lane-band tts"></div>
+            <div class="lane-label asr">ASR 语音识别链路</div>
+            <div class="lane-label dialog">对话理解与回复</div>
+            <div class="lane-label tts">TTS 语音合成链路</div>
+            <div id="emptyHint" class="empty-hint"><strong>从左侧拖入节点开始搭建</strong>节点顺序已被打乱。请把教材流程节点拖到画布中，再从节点右侧圆点连到下一个节点左侧圆点。</div>
+            <svg id="flowSvg" class="flow-svg"></svg>
+            <div id="packet" class="packet">数据包</div>
+            <div id="tooltip" class="tooltip"></div>
+            <div id="modelPop" class="model-pop"></div>
+            <div id="logPop" class="log-pop"></div>
+          </div>
         </div>
 
-        <aside class="inspector">
-          <div class="side-head">观察面板</div>
+        <aside id="inspectorPanel" class="inspector">
+          <div class="collapse-head">
+            <span class="collapse-title">观察面板</span>
+            <button id="inspectorToggle" class="collapse-toggle" title="收起/展开观察面板" aria-label="收起或展开观察面板">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
           <div class="inspector-body">
             <div class="card">
-              <h3>测试材料</h3>
-              <div class="card-body sample-grid">
-                <a class="sample-link" href="samples/asr_test_01.txt" target="_blank">ASR 测试文本 01 <span>TXT</span></a>
-                <a class="sample-link" href="samples/asr_test_02.txt" target="_blank">ASR 测试文本 02 <span>TXT</span></a>
-                <a class="sample-link" href="samples/tts_test_01.txt" target="_blank">TTS 测试文本 01 <span>TXT</span></a>
-                <a class="sample-link" href="samples/tts_test_02.txt" target="_blank">TTS 测试文本 02 <span>TXT</span></a>
-                <a class="sample-link" href="samples/asr_beep_clean.wav" target="_blank">清晰提示音 <span>WAV</span></a>
-                <a class="sample-link" href="samples/asr_beep_noisy.wav" target="_blank">噪声提示音 <span>WAV</span></a>
-              </div>
+              <h3>当前节点配置</h3>
+              <div id="configSummary" class="card-body effect-box"></div>
             </div>
             <div class="card">
               <h3>信息变化日志</h3>
@@ -1001,34 +1283,101 @@
             <div class="card">
               <h3>教学说明</h3>
               <div class="card-body">
-                <div class="notice">当前为浏览器本地演示版：Web Speech API 负责语音输入，SpeechSynthesis 负责朗读。若浏览器不支持识别，仍可用文本输入完成流程演示。</div>
-                <p>参考教材流程：ASR 重点看声学模型和语言模型匹配；TTS 重点看语言处理、韵律处理、语音库和单元拼接。</p>
-                <p>参考实时方案：云端可替换为火山引擎 RTC + ASR + 豆包模型 + TTS，也可用百度智能云等国内方案替代。</p>
+                <div class="notice">模型选择已放入相应节点：特征提取、韵律处理、语音库。点击某次流程日志后，所有节点下方会显示该次输入、输出、配置和耗时。</div>
               </div>
             </div>
           </div>
         </aside>
       </div>
+
+      <section id="samplePanel" class="sample-panel collapsed" aria-label="测试数据">
+        <div class="sample-head">
+          <h3>测试数据</h3>
+          <button id="sampleToggle" class="collapse-toggle sample-toggle" title="展开/收起测试数据" aria-label="展开或收起测试数据">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+        <div id="sampleBody" class="sample-body"></div>
+      </section>
     </section>
   </main>
 
   <script>
+    const icons = {
+      mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>',
+      vad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 12h3l2-7 4 14 2-7h5"/><path d="M3 5h4"/><path d="M3 19h4"/></svg>',
+      pre: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/></svg>',
+      feat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 3v18h18"/><path d="M7 16v-5"/><path d="M11 16V7"/><path d="M15 16v-8"/><path d="M19 16v-3"/></svg>',
+      am: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3a4 4 0 0 1 4 4v1h1a4 4 0 0 1 0 8h-1v1a4 4 0 0 1-8 0v-1H7a4 4 0 0 1 0-8h1V7a4 4 0 0 1 4-4Z"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>',
+      lm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15Z"/><path d="M8 7h8"/><path d="M8 11h6"/></svg>',
+      nlu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>',
+      dm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v4"/><path d="M12 17v4"/><path d="M5 12h4"/><path d="M15 12h4"/><circle cx="12" cy="12" r="3"/><path d="m5 5 3 3"/><path d="m16 16 3 3"/></svg>',
+      nlg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 20h16"/><path d="M6 4h8l4 4v10H6Z"/><path d="M14 4v4h4"/><path d="M9 12h6"/><path d="M9 15h4"/></svg>',
+      text: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 5h16"/><path d="M7 5v14"/><path d="M17 5v14"/><path d="M9 19h6"/></svg>',
+      lang: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="M22 22l-5-10-5 10"/><path d="M14 18h8"/></svg>',
+      prosody: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 14c2-6 4 6 6 0s4-6 6 0 4 0 4 0"/><path d="M4 6h16"/><path d="M4 20h16"/></svg>',
+      voice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 9v6"/><path d="M10 6v12"/><path d="M14 4v16"/><path d="M18 8v8"/></svg>',
+      unit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="5" width="6" height="6" rx="1"/><rect x="15" y="5" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/><path d="M9 8h6"/><path d="m12 11 0 4"/></svg>',
+      speaker: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 9v6h4l5 4V5L8 9Z"/><path d="M16 8a5 5 0 0 1 0 8"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>',
+      chevron: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>'
+    };
+
     const nodeDefs = [
-      { id: "mic", lane: "ASR", type: "asr", title: "声音输入", desc: "麦克风采集人的语音信号。", input: "空气中的声波", output: "数字音频流", x: 48, y: 72 },
-      { id: "vad", lane: "实时", type: "asr", title: "端点检测/VAD", desc: "判断用户是否正在说话，过滤静音片段。", input: "连续音频流", output: "有效语音片段", x: 220, y: 72 },
-      { id: "pre", lane: "ASR", type: "asr", title: "信号预处理", desc: "降噪、回声消除，削弱不利于识别的声音。", input: "含噪音频", output: "较干净的音频", x: 392, y: 72 },
-      { id: "feat", lane: "ASR", type: "asr", title: "特征提取", desc: "提取音调、能量、节奏和频谱特征。", input: "音频波形", output: "声学特征向量", x: 564, y: 72 },
-      { id: "am", lane: "ASR", type: "asr", title: "声学模型", desc: "把声音特征匹配为音素、拼音或候选音节。", input: "声学特征", output: "候选发音序列", x: 736, y: 72 },
-      { id: "lm", lane: "ASR", type: "asr", title: "语言模型", desc: "根据上下文判断最可能的文字序列。", input: "候选发音", output: "转写文本", x: 908, y: 72 },
-      { id: "nlu", lane: "对话", type: "dialog", title: "自然语言理解", desc: "提取用户意图、关键词和上下文。", input: "用户文本", output: "意图与槽位", x: 250, y: 260 },
-      { id: "dm", lane: "对话", type: "dialog", title: "对话管理", desc: "决定下一步行动，组织答复策略。", input: "意图与历史", output: "回复计划", x: 450, y: 260 },
-      { id: "nlg", lane: "对话", type: "dialog", title: "自然语言生成", desc: "生成适合用户问题的文字回答。", input: "回复计划", output: "回复文本", x: 650, y: 260 },
-      { id: "text", lane: "TTS", type: "tts", title: "文本输入", desc: "待朗读的回复文本进入合成系统。", input: "回复文本", output: "待处理文本", x: 48, y: 448 },
-      { id: "lang", lane: "TTS", type: "tts", title: "语言处理", desc: "分词、读音标注，结合词典规则处理多音字。", input: "待处理文本", output: "读音与词序列", x: 220, y: 448 },
-      { id: "prosody", lane: "TTS", type: "tts", title: "韵律处理", desc: "安排重音、语速、停顿和语气。", input: "读音序列", output: "带韵律标注文本", x: 392, y: 448 },
-      { id: "voice", lane: "TTS", type: "tts", title: "语音库", desc: "提供不同年龄、性别和风格的声音单元。", input: "音色需求", output: "候选声音单元", x: 564, y: 448 },
-      { id: "unit", lane: "TTS", type: "tts", title: "单元拼接", desc: "把基本声音单元排列组合并平滑连接。", input: "韵律标注 + 音库单元", output: "合成音频", x: 736, y: 448 },
-      { id: "speaker", lane: "TTS", type: "tts", title: "语音输出", desc: "播放最终合成的可听声音。", input: "合成音频", output: "扬声器声音", x: 908, y: 448 }
+      { id: "mic", lane: "ASR", type: "asr", title: "声音输入", desc: "麦克风采集人的语音信号。", input: "空气中的声波", output: "数字音频流", x: 40, y: 82 },
+      { id: "vad", lane: "ASR", type: "asr", title: "端点检测/VAD", desc: "判断用户是否正在说话，过滤静音片段。", input: "连续音频流", output: "有效语音片段", x: 205, y: 82 },
+      { id: "pre", lane: "ASR", type: "asr", title: "信号预处理", desc: "降噪、回声消除，削弱不利于识别的声音。", input: "含噪音频", output: "较干净的音频", x: 370, y: 82 },
+      { id: "feat", lane: "ASR", type: "asr", title: "特征提取", desc: "提取音调、能量、节奏和频谱特征。", input: "音频波形", output: "声学特征向量", x: 535, y: 82, configKey: "feature" },
+      { id: "am", lane: "ASR", type: "asr", title: "声学模型", desc: "把声音特征匹配为音素、拼音或候选音节。", input: "声学特征", output: "候选发音序列", x: 700, y: 82 },
+      { id: "lm", lane: "ASR", type: "asr", title: "语言模型", desc: "根据上下文判断最可能的文字序列。", input: "候选发音", output: "转写文本", x: 865, y: 82 },
+      { id: "nlu", lane: "对话", type: "dialog", title: "自然语言理解", desc: "提取用户意图、关键词和上下文。", input: "用户文本", output: "意图与槽位", x: 250, y: 352 },
+      { id: "dm", lane: "对话", type: "dialog", title: "对话管理", desc: "决定下一步行动，组织答复策略。", input: "意图与历史", output: "回复计划", x: 450, y: 352 },
+      { id: "nlg", lane: "对话", type: "dialog", title: "自然语言生成", desc: "生成适合用户问题的文字回答。", input: "回复计划", output: "回复文本", x: 650, y: 352 },
+      { id: "text", lane: "TTS", type: "tts", title: "文本输入", desc: "待朗读的回复文本进入合成系统。", input: "回复文本", output: "待处理文本", x: 40, y: 622 },
+      { id: "lang", lane: "TTS", type: "tts", title: "语言处理", desc: "分词、读音标注，结合词典规则处理多音字。", input: "待处理文本", output: "读音与词序列", x: 205, y: 622 },
+      { id: "prosody", lane: "TTS", type: "tts", title: "韵律处理", desc: "安排重音、语速、停顿和语气。", input: "读音序列", output: "带韵律标注文本", x: 370, y: 622, configKey: "prosody" },
+      { id: "voice", lane: "TTS", type: "tts", title: "语音库", desc: "提供不同年龄、性别和风格的声音单元。", input: "音色需求", output: "候选声音单元", x: 535, y: 622, configKey: "library" },
+      { id: "unit", lane: "TTS", type: "tts", title: "单元拼接", desc: "把基本声音单元排列组合并平滑连接。", input: "韵律标注 + 音库单元", output: "合成音频", x: 700, y: 622 },
+      { id: "speaker", lane: "TTS", type: "tts", title: "语音输出", desc: "播放最终合成的可听声音。", input: "合成音频", output: "扬声器声音", x: 865, y: 622 }
+    ];
+
+    const configOptions = {
+      feature: {
+        title: "特征提取方法",
+        selected: "clean",
+        options: {
+          clean: { name: "清晰语音特征", desc: "强调音高、能量和音节边界。示例：安静环境下识别快，置信度高。" },
+          noise: { name: "抗噪频谱特征", desc: "强调滤波后的频谱轮廓。示例：教室有杂音时关键词更稳定。" },
+          rhythm: { name: "语速节奏特征", desc: "强调停顿、节奏和音节长度。示例：快语速或慢语速输入时更稳。" }
+        }
+      },
+      prosody: {
+        title: "韵律处理",
+        selected: "happy",
+        options: {
+          happy: { name: "开心", desc: "音调偏高、语速稍快，波形更跳跃。示例：鼓励学生继续尝试。" },
+          sad: { name: "悲伤", desc: "音调偏低、语速较慢、停顿更多。示例：表达遗憾或失败反馈。" },
+          slow: { name: "慢速", desc: "明显放慢语速并拉开停顿。示例：讲解概念和流程步骤。" },
+          strict: { name: "严厉", desc: "重音更明显，语气更坚定。示例：课堂提醒或纠错提示。" }
+        }
+      },
+      library: {
+        title: "合成语音库",
+        selected: "teacher",
+        options: {
+          teacher: { name: "亲切教师", desc: "温和、清晰、讲解感强。示例：适合课堂引导和知识说明。" },
+          youth: { name: "活泼青年", desc: "音调更亮、语速稍快，互动感强。示例：适合智能助手对话。" },
+          serious: { name: "严肃提醒", desc: "音调较低、语气坚定。示例：适合规则提醒和错误反馈。" }
+        }
+      }
+    };
+
+    const samples = [
+      { title: "ASR 测试文本 01", type: "TXT", text: "测试语音一：你好，我想体验语音识别流程。观察点：声音进入系统后，先经过降噪、回声消除，再提取音调、节奏、音素等特征。" },
+      { title: "ASR 测试文本 02", type: "TXT", text: "测试语音二：请帮我用温柔的声音回答问题。观察点：说话速度、环境噪声或口音变化会影响识别模型的置信度。" },
+      { title: "TTS 测试文本 01", type: "TXT", text: "欢迎来到语音交互流程实验室。文本会先被切分和分析，再加入韵律、停顿和语气，最后合成为语音。" },
+      { title: "TTS 测试文本 02", type: "TXT", text: "同一句话使用不同语音库、语速和情绪，会让听感发生明显变化。请比较清晰模式、自然模式和活泼模式的输出差异。" },
+      { title: "清晰提示音", type: "WAV", audio: "samples/asr_beep_clean.wav", text: "清晰音频示例，可用于观察输入端和预处理节点。" },
+      { title: "噪声提示音", type: "WAV", audio: "samples/asr_beep_noisy.wav", text: "带噪音频示例，可用于对比噪声鲁棒模型。" }
     ];
 
     const recommendedEdges = [
@@ -1044,12 +1393,27 @@
       recognition: null,
       listening: false,
       lastText: "语音识别和语音合成分别做了什么？",
-      voices: []
+      voices: [],
+      activeConfigNode: null,
+      activeLog: null,
+      nodeData: {},
+      flowSnapshots: [],
+      micStream: null,
+      keepListening: false,
+      restartingRecognition: false
     };
 
+    const app = document.getElementById("app");
+    const labPanel = document.getElementById("labPanel");
+    const workspace = document.getElementById("workspace");
+    const palettePanel = document.getElementById("palettePanel");
+    const inspectorPanel = document.getElementById("inspectorPanel");
     const stage = document.getElementById("stage");
+    const stageCanvas = document.getElementById("stageCanvas");
     const svg = document.getElementById("flowSvg");
     const tooltip = document.getElementById("tooltip");
+    const modelPop = document.getElementById("modelPop");
+    const logPop = document.getElementById("logPop");
     const packet = document.getElementById("packet");
     const logBox = document.getElementById("flowLog");
     const chatScroll = document.getElementById("chatScroll");
@@ -1061,10 +1425,12 @@
     function setup() {
       renderPalette();
       renderNodes();
+      renderSamples();
       bindControls();
-      autoBuild();
       updateConfig();
+      updateCanvasState();
       initSpeech();
+      explainMicContext();
       window.addEventListener("resize", drawEdges);
       setTimeout(drawEdges, 80);
     }
@@ -1072,13 +1438,22 @@
     function renderPalette() {
       const list = document.getElementById("paletteList");
       list.innerHTML = "";
-      nodeDefs.forEach(def => {
+      const shuffled = ["prosody", "mic", "lm", "voice", "pre", "nlg", "feat", "speaker", "vad", "lang", "dm", "unit", "am", "text", "nlu"]
+        .map(id => getDef(id));
+      shuffled.forEach(def => {
         const item = document.createElement("div");
         item.className = "palette-node";
         item.draggable = true;
         item.dataset.id = def.id;
-        item.innerHTML = `<strong>${def.title}</strong><span>${def.lane} · ${def.output}</span>`;
+        item.innerHTML = `
+          <div class="palette-node-top">
+            <div class="node-icon">${icons[def.id]}</div>
+            <div><strong>${def.title}</strong><small>${def.lane} · ${def.output}</small></div>
+          </div>
+          <div class="palette-info">${def.desc}<br>输入：${def.input}<br>输出：${def.output}</div>
+        `;
         item.addEventListener("dragstart", e => e.dataTransfer.setData("text/plain", def.id));
+        item.addEventListener("click", () => item.classList.toggle("open"));
         list.appendChild(item);
       });
     }
@@ -1091,14 +1466,17 @@
         el.dataset.id = def.id;
         el.style.left = `${def.x}px`;
         el.style.top = `${def.y}px`;
+        const configButton = def.configKey
+          ? `<button class="model-toggle" data-config="${def.configKey}" title="展开${configOptions[def.configKey].title}" aria-label="展开${configOptions[def.configKey].title}">${icons.chevron}</button>`
+          : "";
         el.innerHTML = `
-          <span class="tag">${def.lane}</span>
           <span class="handle in" data-kind="in" title="输入端"></span>
-          <h3>${def.title}</h3>
-          <p>${def.desc}</p>
+          <div class="node-visual">${icons[def.id]}${configButton}</div>
+          <div class="node-title">${def.title}</div>
+          <div class="node-data"></div>
           <span class="handle out" data-kind="out" title="输出端"></span>
         `;
-        stage.appendChild(el);
+        stageCanvas.appendChild(el);
         bindNode(el, def);
       });
 
@@ -1108,14 +1486,35 @@
         const id = e.dataTransfer.getData("text/plain");
         const el = document.getElementById(`node-${id}`);
         if (!el) return;
-        const rect = stage.getBoundingClientRect();
-        moveNode(el, e.clientX - rect.left - 75, e.clientY - rect.top - 37);
+        const rect = stageCanvas.getBoundingClientRect();
+        el.classList.add("on-canvas");
+        moveNode(el, e.clientX - rect.left - 56, e.clientY - rect.top - 56);
+        updateCanvasState();
+      });
+    }
+
+    function renderSamples() {
+      const body = document.getElementById("sampleBody");
+      body.innerHTML = samples.map(sample => `
+        <button class="sample-card" type="button" data-title="${escapeHtml(sample.title)}">
+          <strong>${escapeHtml(sample.title)} · ${sample.type}</strong>
+          <span>${escapeHtml(sample.text)}</span>
+          ${sample.audio ? `<audio controls src="${sample.audio}"></audio>` : ""}
+        </button>
+      `).join("");
+      body.querySelectorAll(".sample-card").forEach((card, index) => {
+        card.addEventListener("click", () => {
+          if (samples[index].text) {
+            document.getElementById("textInput").value = samples[index].text.split("。")[0];
+          }
+          log("测试数据已选择", `${samples[index].title}：${samples[index].text}`, "sample");
+        });
       });
     }
 
     function bindNode(el, def) {
       el.addEventListener("mousedown", e => {
-        if (e.target.classList.contains("handle")) return;
+        if (e.target.closest("button") || e.target.classList.contains("handle")) return;
         const rect = el.getBoundingClientRect();
         state.draggingNode = {
           el,
@@ -1125,9 +1524,17 @@
         el.style.cursor = "grabbing";
       });
 
-      el.addEventListener("mouseenter", () => showTooltip(el, def));
-      el.addEventListener("mousemove", () => showTooltip(el, def));
-      el.addEventListener("mouseleave", hideTooltip);
+      el.querySelector(".node-visual").addEventListener("mouseenter", () => showTooltip(el, def));
+      el.querySelector(".node-visual").addEventListener("mousemove", () => showTooltip(el, def));
+      el.querySelector(".node-visual").addEventListener("mouseleave", hideTooltip);
+
+      const modelButton = el.querySelector(".model-toggle");
+      if (modelButton) {
+        modelButton.addEventListener("click", e => {
+          e.stopPropagation();
+          toggleModelPop(el, def);
+        });
+      }
 
       el.querySelector(".handle.out").addEventListener("mousedown", e => {
         e.stopPropagation();
@@ -1137,9 +1544,7 @@
 
       el.querySelector(".handle.in").addEventListener("mouseup", e => {
         e.stopPropagation();
-        if (state.connecting && state.connecting.from !== def.id) {
-          addEdge(state.connecting.from, def.id);
-        }
+        if (state.connecting && state.connecting.from !== def.id) addEdge(state.connecting.from, def.id);
         state.connecting = null;
         drawEdges();
       });
@@ -1147,7 +1552,7 @@
 
     document.addEventListener("mousemove", e => {
       if (state.draggingNode) {
-        const rect = stage.getBoundingClientRect();
+        const rect = stageCanvas.getBoundingClientRect();
         moveNode(state.draggingNode.el, e.clientX - rect.left - state.draggingNode.dx, e.clientY - rect.top - state.draggingNode.dy);
       }
       if (state.connecting) drawEdges(e);
@@ -1162,49 +1567,98 @@
       drawEdges();
     });
 
+    document.addEventListener("click", e => {
+      if (!e.target.closest(".model-pop") && !e.target.closest(".model-toggle")) hideModelPop();
+      if (!e.target.closest(".log-pop") && !e.target.closest(".log-item")) hideLogPop();
+    });
+
+    function bindControls() {
+      document.getElementById("autoBtn").addEventListener("click", autoBuild);
+      document.getElementById("clearBtn").addEventListener("click", clearEdges);
+      document.getElementById("runBtn").addEventListener("click", () => runFlow(state.lastText, makeReply(state.lastText)));
+      document.getElementById("sendBtn").addEventListener("click", submitText);
+      document.getElementById("textInput").addEventListener("keydown", e => {
+        if (e.key === "Enter") submitText();
+      });
+      document.getElementById("micBtn").addEventListener("click", toggleMic);
+      document.getElementById("stopSpeakBtn").addEventListener("click", stopConversation);
+      document.getElementById("headToggle").addEventListener("click", toggleHead);
+      document.getElementById("paletteToggle").addEventListener("click", () => togglePanel("palette"));
+      document.getElementById("inspectorToggle").addEventListener("click", () => togglePanel("inspector"));
+      document.getElementById("sampleToggle").addEventListener("click", () => document.getElementById("samplePanel").classList.toggle("collapsed"));
+      document.getElementById("chatCollapse").addEventListener("click", () => app.classList.add("chat-collapsed"));
+      document.getElementById("chatMini").addEventListener("click", () => app.classList.remove("chat-collapsed"));
+    }
+
+    function toggleHead() {
+      labPanel.classList.toggle("head-collapsed");
+      const btn = document.getElementById("headToggle");
+      btn.title = labPanel.classList.contains("head-collapsed") ? "展开标题和模型说明" : "收起标题和模型说明";
+      setTimeout(drawEdges, 220);
+    }
+
+    function togglePanel(kind) {
+      const panel = kind === "palette" ? palettePanel : inspectorPanel;
+      panel.classList.toggle("collapsed");
+      workspace.classList.toggle(`${kind}-collapsed`, panel.classList.contains("collapsed"));
+      setTimeout(drawEdges, 220);
+    }
+
     function moveNode(el, x, y) {
-      const maxX = Math.max(0, stage.clientWidth - el.offsetWidth - 8);
-      const maxY = Math.max(0, stage.clientHeight - el.offsetHeight - 8);
-      el.style.left = `${Math.max(8, Math.min(maxX, x))}px`;
-      el.style.top = `${Math.max(18, Math.min(maxY, y))}px`;
+      const maxX = Math.max(0, stageCanvas.clientWidth - el.offsetWidth - 10);
+      const maxY = Math.max(0, stageCanvas.clientHeight - el.offsetHeight - 10);
+      el.style.left = `${Math.max(10, Math.min(maxX, x))}px`;
+      el.style.top = `${Math.max(16, Math.min(maxY, y))}px`;
       drawEdges();
     }
 
     function addEdge(from, to) {
+      if (!isNodeVisible(from) || !isNodeVisible(to)) return;
       const key = `${from}->${to}`;
       if (!state.edges.some(edge => `${edge.from}->${edge.to}` === key)) {
         state.edges.push({ from, to });
-        log("连接完成", `${getDef(from).title} → ${getDef(to).title}`);
+        log("连接完成", `${getDef(from).title} -> ${getDef(to).title}`, to);
       }
       drawEdges();
     }
 
     function clearEdges() {
       state.edges = [];
-      log("清空连线", "可以重新从节点右侧圆点拖线连接。");
+      state.activeLog = null;
+      hideAllNodeData(true);
+      log("清空连线", "可以重新从节点右侧圆点拖线连接。", "mic");
       drawEdges();
     }
 
     function autoBuild() {
       state.edges = recommendedEdges.map(([from, to]) => ({ from, to }));
-      const w = Math.max(620, stage.clientWidth);
-      const col = (index, count) => 42 + index * ((w - 210) / Math.max(1, count - 1));
-      const positions = {};
-      ["mic", "vad", "pre", "feat", "am", "lm"].forEach((id, i) => positions[id] = [col(i, 6), 70]);
-      ["nlu", "dm", "nlg"].forEach((id, i) => positions[id] = [col(i + 1, 5), 258]);
-      ["text", "lang", "prosody", "voice", "unit", "speaker"].forEach((id, i) => positions[id] = [col(i, 6), 446]);
-      Object.entries(positions).forEach(([id, pos]) => {
-        const el = document.getElementById(`node-${id}`);
-        if (el) moveNode(el, pos[0], pos[1]);
+      nodeDefs.forEach(def => {
+        const el = document.getElementById(`node-${def.id}`);
+        if (el) {
+          el.classList.add("on-canvas");
+          moveNode(el, def.x, def.y);
+        }
       });
-      log("推荐流程已搭建", "现在可以点击“开始流动”或在左侧发起对话。");
+      updateCanvasState();
+      log("推荐流程已搭建", "节点已按教材链路排列，可收起左右面板获得更大观察空间。", "dm");
       drawEdges();
+    }
+
+    function updateCanvasState() {
+      const hasNodes = nodeDefs.some(def => isNodeVisible(def.id));
+      stageCanvas.classList.toggle("has-nodes", hasNodes);
+    }
+
+    function isNodeVisible(id) {
+      const el = document.getElementById(`node-${id}`);
+      return !!el && el.classList.contains("on-canvas");
     }
 
     function drawEdges(mouseEvent) {
       svg.innerHTML = "";
-      const stageRect = stage.getBoundingClientRect();
+      const canvasRect = stageCanvas.getBoundingClientRect();
       state.edges.forEach((edge, index) => {
+        if (!isNodeVisible(edge.from) || !isNodeVisible(edge.to)) return;
         const p1 = handlePoint(edge.from, "out");
         const p2 = handlePoint(edge.to, "in");
         if (!p1 || !p2) return;
@@ -1218,7 +1672,7 @@
       if (state.connecting) {
         const p1 = handlePoint(state.connecting.from, "out");
         if (p1 && mouseEvent) {
-          const p2 = { x: mouseEvent.clientX - stageRect.left, y: mouseEvent.clientY - stageRect.top };
+          const p2 = { x: mouseEvent.clientX - canvasRect.left, y: mouseEvent.clientY - canvasRect.top };
           const ghost = document.createElementNS("http://www.w3.org/2000/svg", "path");
           ghost.setAttribute("d", curvePath(p1, p2));
           ghost.setAttribute("class", "edge ghost active");
@@ -1229,21 +1683,22 @@
 
     function handlePoint(id, kind) {
       const node = document.getElementById(`node-${id}`);
-      if (!node) return null;
+      if (!node || !node.classList.contains("on-canvas")) return null;
       const handle = node.querySelector(`.handle.${kind}`);
-      const s = stage.getBoundingClientRect();
+      const s = stageCanvas.getBoundingClientRect();
       const h = handle.getBoundingClientRect();
       return { x: h.left - s.left + h.width / 2, y: h.top - s.top + h.height / 2 };
     }
 
     function curvePath(a, b) {
-      const dx = Math.max(72, Math.abs(b.x - a.x) * .48);
+      const dx = Math.max(70, Math.abs(b.x - a.x) * .45);
       return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`;
     }
 
     function showTooltip(el, def) {
+      if (state.nodeData[def.id] && !state.activeLog) showNodeData(def.id, state.nodeData[def.id], false);
       const rect = el.getBoundingClientRect();
-      const stageRect = stage.getBoundingClientRect();
+      const canvasRect = stageCanvas.getBoundingClientRect();
       tooltip.innerHTML = `
         <h4>${def.title}</h4>
         <p>${def.desc}</p>
@@ -1253,73 +1708,171 @@
         </div>
       `;
       tooltip.classList.add("show");
-      const left = Math.min(stage.clientWidth - 276, Math.max(10, rect.left - stageRect.left + 20));
-      const top = Math.min(stage.clientHeight - 150, Math.max(10, rect.top - stageRect.top + rect.height + 8));
+      const left = Math.min(stageCanvas.clientWidth - 300, Math.max(10, rect.left - canvasRect.left - 84));
+      const top = Math.min(stageCanvas.clientHeight - 150, Math.max(10, rect.top - canvasRect.top + rect.height + 8));
       tooltip.style.left = `${left}px`;
       tooltip.style.top = `${top}px`;
     }
 
     function hideTooltip() {
       tooltip.classList.remove("show");
+      if (!state.activeLog) hideAllNodeData(false);
     }
 
-    function bindControls() {
-      document.getElementById("autoBtn").addEventListener("click", autoBuild);
-      document.getElementById("clearBtn").addEventListener("click", clearEdges);
-      document.getElementById("runBtn").addEventListener("click", () => runFlow(state.lastText, makeReply(state.lastText)));
-      document.getElementById("sendBtn").addEventListener("click", submitText);
-      document.getElementById("textInput").addEventListener("keydown", e => {
-        if (e.key === "Enter") submitText();
+    function toggleModelPop(el, def) {
+      if (state.activeConfigNode === def.id && modelPop.classList.contains("show")) {
+        modelPop.classList.toggle("expanded");
+        return;
+      }
+      state.activeConfigNode = def.id;
+      const group = configOptions[def.configKey];
+      const rect = el.getBoundingClientRect();
+      const canvasRect = stageCanvas.getBoundingClientRect();
+      modelPop.className = "model-pop show expanded";
+      modelPop.innerHTML = `
+        <h4>${group.title}</h4>
+        <p>再次点击节点下方箭头可收起/展开说明和演示实例。</p>
+        <div class="model-options">
+          ${Object.entries(group.options).map(([value, option]) => `
+            <label class="model-option">
+              <input type="radio" name="${def.configKey}" value="${value}" ${group.selected === value ? "checked" : ""}>
+              <span class="model-copy"><strong>${option.name}</strong><span class="model-desc">${option.desc}</span></span>
+            </label>
+          `).join("")}
+        </div>
+      `;
+      modelPop.querySelectorAll("input").forEach(input => {
+        input.addEventListener("change", () => {
+          group.selected = input.value;
+          updateConfig();
+          log(`${group.title}已选择`, `${group.options[input.value].name}：${group.options[input.value].desc}`, def.id);
+        });
       });
-      document.getElementById("micBtn").addEventListener("click", toggleMic);
-      document.getElementById("stopSpeakBtn").addEventListener("click", () => speechSynthesis.cancel());
-      ["acousticModel", "speechProcess", "voiceLibrary"].forEach(id => {
-        document.getElementById(id).addEventListener("change", updateConfig);
+      modelPop.style.left = `${Math.min(stageCanvas.clientWidth - 300, Math.max(10, rect.left - canvasRect.left - 80))}px`;
+      modelPop.style.top = `${Math.min(stageCanvas.clientHeight - 230, Math.max(10, rect.top - canvasRect.top + rect.height + 6))}px`;
+    }
+
+    function hideModelPop() {
+      modelPop.classList.remove("show");
+      state.activeConfigNode = null;
+    }
+
+    function showLogPop(logData) {
+      if (logData.snapshot) {
+        state.activeLog = logData.snapshot;
+        showSnapshotOnNodes(logData.snapshot);
+      }
+      const node = document.getElementById(`node-${logData.nodeId || "dm"}`) || document.getElementById("node-dm");
+      const rect = node.getBoundingClientRect();
+      const canvasRect = stageCanvas.getBoundingClientRect();
+      logPop.innerHTML = `
+        <h4>${escapeHtml(logData.title)}</h4>
+        <p>${escapeHtml(logData.text)}</p>
+        <div class="io">
+          <div><b>输入</b>${escapeHtml(logData.input || "当前流程上下文")}</div>
+          <div><b>输出</b>${escapeHtml(logData.output || "节点处理结果")}</div>
+        </div>
+        <p>配置：${escapeHtml(configText())}</p>
+        <p>耗时：${logData.cost || Math.floor(120 + Math.random() * 430)} ms</p>
+      `;
+      logPop.classList.add("show");
+      logPop.style.left = `${Math.min(stageCanvas.clientWidth - 300, Math.max(10, rect.left - canvasRect.left - 80))}px`;
+      logPop.style.top = `${Math.min(stageCanvas.clientHeight - 230, Math.max(10, rect.top - canvasRect.top + rect.height + 12))}px`;
+      stage.scrollTo({ left: Math.max(0, rect.left - canvasRect.left - 220), top: Math.max(0, rect.top - canvasRect.top - 120), behavior: "smooth" });
+    }
+
+    function hideLogPop() {
+      logPop.classList.remove("show");
+      if (state.activeLog) {
+        state.activeLog = null;
+        hideAllNodeData(true);
+      }
+    }
+
+    function showNodeData(id, data, sticky = true) {
+      const node = document.getElementById(`node-${id}`);
+      if (!node || !node.classList.contains("on-canvas")) return;
+      const box = node.querySelector(".node-data");
+      if (!box) return;
+      box.innerHTML = `
+        <h4>${escapeHtml(data.title || getDef(id).title)}</h4>
+        <div class="node-data-flow">
+          <div class="node-data-cell">${escapeHtml(data.input || getDef(id).input)}</div>
+          <div class="node-data-arrow">→</div>
+          <div class="node-data-cell">${escapeHtml(data.output || data.text || getDef(id).output)}</div>
+        </div>
+        <small>${escapeHtml(data.note || `配置：${configText()}；耗时：${data.cost || "-"} ms`)}</small>
+      `;
+      box.classList.add("show");
+      if (sticky) node.dataset.dataSticky = "1";
+    }
+
+    function hideNodeData(id, includeSticky = false) {
+      const node = document.getElementById(`node-${id}`);
+      if (!node) return;
+      if (!includeSticky && node.dataset.dataSticky === "1") return;
+      const box = node.querySelector(".node-data");
+      if (box) box.classList.remove("show");
+      delete node.dataset.dataSticky;
+    }
+
+    function hideAllNodeData(includeSticky = true) {
+      nodeDefs.forEach(def => hideNodeData(def.id, includeSticky));
+    }
+
+    function showSnapshotOnNodes(snapshot) {
+      hideAllNodeData(true);
+      Object.entries(snapshot.nodes || {}).forEach(([id, data]) => {
+        showNodeData(id, data, true);
       });
     }
 
     function updateConfig() {
-      const acoustic = document.getElementById("acousticModel").value;
-      const process = document.getElementById("speechProcess").value;
-      const library = document.getElementById("voiceLibrary").value;
-      const acousticText = {
-        standard: "通用中文模型：适合普通话课堂环境，识别稳定。",
-        noise: "噪声鲁棒模型：会更强调降噪与回声消除，嘈杂环境置信度更高。",
-        accent: "口音适应模型：允许发音差异，可能牺牲少量速度换取包容性。"
-      }[acoustic];
-      const processText = {
-        clear: "清晰朗读：停顿规整，适合说明性回答。",
-        emotion: "情感韵律：重音和语调更明显，听感更自然。",
-        fast: "低延迟流式：更快开始播放，但韵律处理略简化。"
-      }[process];
-      const libraryText = {
-        female: "青年女声库：明亮、亲和。",
-        teen: "少年男声库：更轻快，适合学生角色。",
-        teacher: "课堂助手音库：语速稳，讲解感更强。"
-      }[library];
-      document.getElementById("effectBox").textContent = `${acousticText} ${processText} ${libraryText}`;
-      document.getElementById("smartHint").textContent = `提示：当前选择会影响右侧“声学模型”“韵律处理”“语音库”节点的数据变化。${acousticText}`;
-      log("模型配置变化", `${acousticText} ${processText} ${libraryText}`);
+      const text = configText();
+      document.getElementById("effectBox").textContent = `当前配置：${text}。`;
+      document.getElementById("configSummary").textContent = `${text}。配置会影响“特征提取”“韵律处理”“语音库”节点的数据变化。`;
+    }
+
+    function configText() {
+      return `${selectedOption("feature").name}、${selectedOption("prosody").name}、${selectedOption("library").name}`;
+    }
+
+    function selectedOption(key) {
+      const group = configOptions[key];
+      return group.options[group.selected];
+    }
+
+    function explainMicContext() {
+      if (!window.isSecureContext && location.protocol !== "file:") {
+        micStatus.classList.add("fail");
+        micStatus.querySelector("span:last-child").textContent = "非安全页面";
+        heardSub.textContent = "请用 localhost 或 HTTPS 打开，否则浏览器可能拒绝麦克风";
+      }
     }
 
     async function toggleMic() {
       if (state.listening) {
-        stopRecognition();
+        stopConversation();
         return;
       }
       try {
-        if (navigator.mediaDevices?.getUserMedia) {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          stream.getTracks().forEach(track => track.stop());
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error("当前页面没有可用的 getUserMedia。请用 Chrome/Edge 通过 localhost 打开。");
         }
+        if (!state.micStream) {
+          state.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        }
+        micStatus.classList.remove("fail");
         micStatus.classList.add("ready");
-        micStatus.querySelector("span:last-child").textContent = "已授权";
+        micStatus.querySelector("span:last-child").textContent = "对话中";
+        state.keepListening = true;
         startRecognition();
       } catch (err) {
+        micStatus.classList.add("fail");
         micStatus.querySelector("span:last-child").textContent = "授权失败";
         heardText.textContent = "无法获取麦克风";
-        heardSub.textContent = "请检查浏览器权限，或直接输入文字测试";
-        log("麦克风授权失败", err.message || "浏览器拒绝访问麦克风。");
+        heardSub.textContent = "请用 http://localhost 打开页面，并确认浏览器地址栏权限不是禁用";
+        log("麦克风授权失败", err.message || "浏览器拒绝访问麦克风。", "mic");
       }
     }
 
@@ -1329,7 +1882,7 @@
         state.recognition = new SpeechRecognition();
         state.recognition.lang = "zh-CN";
         state.recognition.interimResults = true;
-        state.recognition.continuous = false;
+        state.recognition.continuous = true;
         state.recognition.onresult = event => {
           let finalText = "";
           let interim = "";
@@ -1342,16 +1895,25 @@
           heardText.textContent = display;
           heardSub.textContent = finalText ? "识别完成，进入对话系统" : "正在把声音特征匹配为文字";
           if (finalText) {
-            stopRecognition(false);
             handleUserText(finalText, "voice");
           }
         };
         state.recognition.onerror = event => {
-          stopRecognition(false);
+          state.restartingRecognition = false;
           heardSub.textContent = `识别异常：${event.error}`;
-          log("语音识别异常", event.error);
+          log("语音识别异常", event.error, "am");
         };
-        state.recognition.onend = () => stopRecognition(false);
+        state.recognition.onend = () => {
+          if (state.keepListening && !state.restartingRecognition) {
+            state.restartingRecognition = true;
+            setTimeout(() => {
+              state.restartingRecognition = false;
+              startRecognition(false);
+            }, 350);
+          } else {
+            stopRecognition(false);
+          }
+        };
       } else {
         heardSub.textContent = "当前浏览器不支持实时识别，可使用文本输入测试";
       }
@@ -1362,7 +1924,7 @@
       }
     }
 
-    function startRecognition() {
+    function startRecognition(writeLog = true) {
       if (!state.recognition) {
         const sample = "请用语音合成回答我：机器怎样听懂人说话？";
         heardText.textContent = sample;
@@ -1374,12 +1936,13 @@
       document.getElementById("micBtn").classList.add("recording");
       voiceStage.classList.add("listening");
       heardText.textContent = "我在听...";
-      heardSub.textContent = "声音输入 → VAD → 信号预处理";
-      log("开始采集语音", "请求麦克风音频流并启动浏览器识别。");
+      heardSub.textContent = "声音输入 -> VAD -> 信号预处理";
+      if (writeLog) log("开始采集语音", "已保持麦克风会话，后续讲话无需重复授权。", "mic");
       try {
         state.recognition.start();
       } catch (err) {
         stopRecognition(false);
+        log("语音识别启动失败", err.message || "识别服务未启动。", "am");
       }
     }
 
@@ -1390,6 +1953,19 @@
       if (callStop && state.recognition) {
         try { state.recognition.stop(); } catch (err) {}
       }
+    }
+
+    function stopConversation() {
+      state.keepListening = false;
+      stopRecognition();
+      if (state.micStream) {
+        state.micStream.getTracks().forEach(track => track.stop());
+        state.micStream = null;
+      }
+      speechSynthesis.cancel();
+      micStatus.classList.remove("ready");
+      micStatus.querySelector("span:last-child").textContent = "已结束";
+      heardSub.textContent = "已结束对话；再次点击麦克风会重新授权";
     }
 
     function submitText() {
@@ -1413,67 +1989,120 @@
     }
 
     function makeReply(text) {
-      const acoustic = document.getElementById("acousticModel").value;
-      const process = document.getElementById("speechProcess").value;
-      const library = document.getElementById("voiceLibrary").value;
-      const confidence = acoustic === "noise" ? "噪声环境下置信度更稳" : acoustic === "accent" ? "对发音差异更宽容" : "普通话识别较稳定";
-      const tone = process === "emotion" ? "我会用更有起伏的语气回答。" : process === "fast" ? "我会更快开始播放，但语气处理更简化。" : "我会用清晰平稳的语气回答。";
-      const voice = library === "teen" ? "当前使用少年男声库。" : library === "teacher" ? "当前使用课堂助手音库。" : "当前使用青年女声库。";
+      const feature = selectedOption("feature").name;
+      const prosody = selectedOption("prosody").name;
+      const voice = selectedOption("library").name;
       if (/流程|节点|识别|合成|模型/.test(text)) {
-        return `这句话先经过语音识别链路，声音被预处理、提取特征，再由声学模型和语言模型转成文字；生成回复后，文本会经过语言处理、韵律处理、语音库选择和单元拼接，最后播放出来。${confidence}，${tone}${voice}`;
+        return `这句话会经过语音识别链路，声音被预处理、提取特征，再由声学模型和语言模型转成文字；生成回复后，文本会经过语言处理、韵律处理、语音库选择和单元拼接，最后播放出来。当前使用${feature}、${prosody}韵律和${voice}音色。`;
       }
       if (/你好|hello/i.test(text)) {
-        return `你好，我是语音流程实验助手。你可以试着更换声学模型、语音处理和语音库，观察右侧节点的数据如何变化。${voice}`;
+        return `你好，我是语音流程实验助手。你可以问我普通问题，也可以点击右侧特征提取、韵律处理和语音库节点下方箭头，更换对应配置。`;
       }
-      return `我收到的是：“${text}”。在教学演示中，它会被看作从声音到文字，再从文字到声音的一次完整信息转换。${confidence}，${tone}${voice}`;
+      if (/天气|下雨|气温/.test(text)) {
+        return `我现在没有接入实时天气 API，所以不能准确查询今天当地天气。你可以看手机天气应用或告诉我城市，我可以给你一个出门前需要关注的天气检查清单。`;
+      }
+      if (/豆包|api|大模型|联网/.test(text)) {
+        return `如果要像豆包一样回答开放问题，需要接入火山引擎豆包模型 API。你提供 API Key、Endpoint ID 和服务区域后，我可以把这里的本地规则回复替换成真实模型调用。`;
+      }
+      return `你问的是：“${text}”。这是一个本地演示版助手，我会尽量按普通对话回答；如果需要准确联网信息或更强推理，可以接入豆包模型 API。`;
     }
 
     async function runFlow(userText, replyText) {
-      if (!state.edges.length) autoBuild();
       const sequence = ["mic", "vad", "pre", "feat", "am", "lm", "nlu", "dm", "nlg", "text", "lang", "prosody", "voice", "unit", "speaker"];
+      const missing = sequence.filter(id => !isNodeVisible(id));
+      if (missing.length || !hasRecommendedFlow()) {
+        const msg = missing.length
+          ? `请先把所有教材节点拖入画布。缺少：${missing.map(id => getDef(id).title).join("、")}`
+          : "请先完成节点连线，或点击“自动搭建推荐流程”进行教师演示。";
+        log("流程未完成", msg, "dm");
+        heardSub.textContent = msg;
+        return;
+      }
       const dataByNode = buildDataMap(userText, replyText);
+      const snapshot = {
+        title: `对话流程 ${state.flowSnapshots.length + 1}`,
+        time: new Date().toLocaleTimeString(),
+        text: userText,
+        reply: replyText,
+        nodes: dataByNode
+      };
+      state.flowSnapshots.unshift(snapshot);
       clearActive();
-      log("开始数据流动", "观察虚线动画和数据包内容变化。");
+      hideAllNodeData(true);
+      state.activeLog = null;
+      log("开始数据流动", "观察节点图标、虚线动画和每个节点下方日志信息栏。", "mic");
       for (let i = 0; i < sequence.length; i++) {
         const id = sequence[i];
         const node = document.getElementById(`node-${id}`);
         if (!node) continue;
+        const def = getDef(id);
         node.classList.add("processing");
         showPacketAtNode(id, dataByNode[id]);
-        log(getDef(id).title, dataByNode[id]);
+        state.nodeData[id] = dataByNode[id];
+        showNodeData(id, dataByNode[id], true);
+        log(def.title, dataByNode[id].summary, id, dataByNode[id].input, dataByNode[id].output, dataByNode[id].cost);
         activateEdge(sequence[i], sequence[i + 1]);
-        await wait(i === 0 ? 450 : 620);
+        await wait(i === 0 ? 420 : 560);
         node.classList.remove("processing");
+        hideNodeData(id, true);
       }
-      await wait(300);
+      await wait(260);
       packet.classList.remove("show");
       clearActive();
+      log(snapshot.title, `用户：“${short(userText)}”；回复：“${short(replyText)}”`, "dm", userText, replyText, 0, snapshot);
     }
 
     function buildDataMap(userText, replyText) {
-      const acoustic = document.getElementById("acousticModel").value;
-      const process = document.getElementById("speechProcess").value;
-      const library = document.getElementById("voiceLibrary").value;
-      const conf = acoustic === "noise" ? "置信度 94% / 抗噪增强" : acoustic === "accent" ? "置信度 90% / 口音适应" : "置信度 92% / 通用中文";
-      const style = process === "emotion" ? "重音、停顿、情绪曲线增强" : process === "fast" ? "流式分段，快速首包" : "清晰停顿，稳定语速";
-      const voice = library === "teen" ? "少年男声单元" : library === "teacher" ? "课堂讲解音色单元" : "青年女声单元";
+      const feature = configOptions.feature.selected;
+      const prosody = configOptions.prosody.selected;
+      const library = configOptions.library.selected;
+      const featureText = {
+        clean: ["清晰语音特征", "置信度 92% / 安静环境快"],
+        noise: ["抗噪频谱特征", "置信度 94% / 杂音关键词稳定"],
+        rhythm: ["语速节奏特征", "置信度 90% / 快慢语速更稳"]
+      }[feature];
+      const prosodyText = {
+        happy: "开心：音调更高、语速稍快",
+        sad: "悲伤：音调更低、停顿更多",
+        slow: "慢速：语速明显降低",
+        strict: "严厉：重音更强、语气坚定"
+      }[prosody];
+      const voiceText = {
+        teacher: "亲切教师音色单元",
+        youth: "活泼青年音色单元",
+        serious: "严肃提醒音色单元"
+      }[library];
+      const make = (id, input, output, summary, note, cost = Math.floor(120 + Math.random() * 420)) => ({
+        title: getDef(id).title,
+        input,
+        output,
+        summary,
+        note,
+        cost
+      });
       return {
-        mic: "声波 → PCM 音频流",
-        vad: "保留有效语音，切掉静音",
-        pre: "降噪 + 回声消除 + 音量归一",
-        feat: "波形 → 频谱/音调/节奏特征",
-        am: `特征 → 候选拼音，${conf}`,
-        lm: `候选拼音 → “${short(userText)}”`,
-        nlu: "文本 → 意图：询问/体验语音流程",
-        dm: "结合上下文，选择教学说明策略",
-        nlg: `生成回复文本：“${short(replyText)}”`,
-        text: "回复文本进入 TTS",
-        lang: "分词 + 多音字读音 + 词典规则",
-        prosody: style,
-        voice: voice,
-        unit: "声音单元拼接 → 合成波形",
-        speaker: "播放可听语音"
+        mic: make("mic", "空气声波", "PCM 音频流", "声波被采集成数字音频", "麦克风输入形成连续波形。", 80),
+        vad: make("vad", "连续音频流", "有效语音片段", "静音被切掉，只保留说话片段", "端点检测判断开始和结束。", 96),
+        pre: make("pre", "含噪音频", "干净波形", "降噪、回声消除、音量归一", "预处理让后续识别更稳定。", 132),
+        feat: make("feat", "音频波形", featureText[0], `使用${featureText[0]}：${featureText[1]}`, selectedOption("feature").desc, 168),
+        am: make("am", featureText[0], "候选拼音/音素", `声学匹配：${featureText[1]}`, "声学模型把特征对应到发音候选。", 210),
+        lm: make("lm", "候选拼音序列", `“${short(userText)}”`, "语言模型选择最合理文字", "结合上下文减少同音词错误。", 185),
+        nlu: make("nlu", `“${short(userText)}”`, "意图与关键词", "理解用户问题", "本地演示会提取关键词；接入豆包后可做更强理解。", 145),
+        dm: make("dm", "意图 + 历史", "回复计划", "选择回答策略", "普通问题按通用对话回答，课程问题补充流程说明。", 130),
+        nlg: make("nlg", "回复计划", `“${short(replyText)}”`, "生成自然语言回复", "没有 API Key 时使用本地规则回复。", 160),
+        text: make("text", `“${short(replyText)}”`, "待处理文本", "文本进入 TTS", "准备进行读音和韵律处理。", 90),
+        lang: make("lang", "待处理文本", "读音与词序列", "分词、多音字与词典规则", "把文字转为可朗读的符号序列。", 126),
+        prosody: make("prosody", "读音序列", prosodyText, `韵律处理：${prosodyText}`, selectedOption("prosody").desc, 150),
+        voice: make("voice", "韵律标注文本", voiceText, `选择${voiceText}`, selectedOption("library").desc, 140),
+        unit: make("unit", "韵律 + 音色单元", "合成波形", "声音单元拼接成连续语音", "把多个语音片段平滑连接。", 190),
+        speaker: make("speaker", "合成波形", "扬声器声音", "播放最终语音", "用户听到 AI 的回答。", 80)
       };
+    }
+
+    function hasRecommendedFlow() {
+      return recommendedEdges.every(([from, to]) =>
+        state.edges.some(edge => edge.from === from && edge.to === to)
+      );
     }
 
     function activateEdge(from, to) {
@@ -1493,8 +2122,9 @@
       const el = document.getElementById(`node-${id}`);
       if (!el) return;
       const n = el.getBoundingClientRect();
-      const s = stage.getBoundingClientRect();
-      packet.innerHTML = `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg><span>${text}</span>`;
+      const s = stageCanvas.getBoundingClientRect();
+      const label = typeof text === "string" ? text : (text.summary || text.output || "数据变化");
+      packet.innerHTML = `<span>${escapeHtml(label)}</span>`;
       packet.style.left = `${n.left - s.left + n.width / 2}px`;
       packet.style.top = `${n.top - s.top - 12}px`;
       packet.classList.remove("show");
@@ -1507,15 +2137,13 @@
       speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = "zh-CN";
-      const process = document.getElementById("speechProcess").value;
-      const library = document.getElementById("voiceLibrary").value;
-      utter.rate = process === "fast" ? 1.18 : process === "emotion" ? .95 : 1;
-      utter.pitch = library === "teen" ? 1.22 : library === "teacher" ? .92 : 1.06;
+      const prosody = configOptions.prosody.selected;
+      const library = configOptions.library.selected;
+      utter.rate = prosody === "slow" ? .72 : prosody === "happy" ? 1.12 : prosody === "strict" ? 1.02 : .82;
+      utter.pitch = library === "youth" ? 1.22 : library === "serious" ? .82 : 1.04;
       utter.volume = 1;
       const zhVoices = state.voices.filter(v => /zh|Chinese|中文|普通话/i.test(v.lang + v.name));
-      if (zhVoices.length) {
-        utter.voice = library === "teacher" ? zhVoices[zhVoices.length - 1] : zhVoices[0];
-      }
+      if (zhVoices.length) utter.voice = library === "serious" ? zhVoices[zhVoices.length - 1] : zhVoices[0];
       speechSynthesis.speak(utter);
     }
 
@@ -1529,12 +2157,18 @@
       chatScroll.scrollTop = chatScroll.scrollHeight;
     }
 
-    function log(title, text) {
-      const item = document.createElement("div");
+    function log(title, text, nodeId = "dm", input = "当前流程上下文", output = "节点处理结果", cost, snapshot = null) {
+      const data = { title, text, nodeId, input, output, cost, snapshot };
+      const item = document.createElement("button");
+      item.type = "button";
       item.className = "log-item";
       item.innerHTML = `<strong>${escapeHtml(title)}</strong><span>${escapeHtml(text)}</span>`;
+      item.addEventListener("click", e => {
+        e.stopPropagation();
+        showLogPop(data);
+      });
       logBox.prepend(item);
-      while (logBox.children.length > 18) logBox.lastElementChild.remove();
+      while (logBox.children.length > 24) logBox.lastElementChild.remove();
     }
 
     function getDef(id) {
