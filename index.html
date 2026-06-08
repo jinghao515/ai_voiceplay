@@ -518,12 +518,15 @@
       min-height: 0;
       overflow: auto;
       padding: 10px;
+      scrollbar-gutter: stable;
     }
 
     .palette-list {
       display: grid;
       gap: 8px;
       align-content: start;
+      max-height: 100%;
+      overscroll-behavior: contain;
     }
 
     .palette-node {
@@ -565,6 +568,8 @@
       background: #f8fbfd;
       font-size: 12px;
       line-height: 1.5;
+      max-height: 120px;
+      overflow: auto;
     }
 
     .palette-node.open .palette-info { display: block; }
@@ -587,6 +592,28 @@
       min-width: 1120px;
       min-height: 820px;
       height: 100%;
+      transform-origin: 0 0;
+      transition: transform .12s ease;
+    }
+
+    .stage-zoom {
+      position: sticky;
+      left: 12px;
+      top: 12px;
+      z-index: 40;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin: 10px;
+      padding: 6px 9px;
+      border: 1px solid #cfe0ec;
+      border-radius: 999px;
+      color: #466178;
+      background: rgba(255,255,255,.94);
+      box-shadow: 0 10px 22px rgba(31,75,111,.1);
+      font-size: 12px;
+      font-weight: 800;
+      pointer-events: none;
     }
 
     .lane-band {
@@ -768,7 +795,7 @@
     .model-toggle {
       position: absolute;
       left: 50%;
-      bottom: -14px;
+      bottom: -10px;
       width: 26px;
       height: 26px;
       display: grid;
@@ -780,6 +807,14 @@
       box-shadow: 0 8px 16px rgba(31,75,111,.12);
       transform: translateX(-50%);
       z-index: 7;
+      overflow: hidden;
+      padding: 0;
+    }
+
+    .model-toggle .icon {
+      width: 15px;
+      height: 15px;
+      vertical-align: 0;
     }
 
     .model-toggle:hover { background: #edf5fb; }
@@ -799,6 +834,19 @@
       box-shadow: 0 14px 34px rgba(25,72,132,.16);
       transform: translateX(-50%);
       pointer-events: none;
+    }
+
+    .stage-canvas.log-layout {
+      min-width: 1320px;
+      min-height: 980px;
+    }
+
+    .stage-canvas.log-layout .node-data {
+      width: 232px;
+    }
+
+    .stage-canvas.log-layout .node {
+      z-index: 10;
     }
 
     .node-data.show {
@@ -1056,6 +1104,32 @@
       border-radius: 6px;
     }
 
+    .api-field {
+      display: grid;
+      gap: 5px;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .api-field input {
+      width: 100%;
+      min-width: 0;
+      height: 34px;
+      border: 1px solid #d2e2ed;
+      border-radius: 7px;
+      padding: 0 9px;
+      color: var(--ink);
+      background: #fff;
+      outline: 0;
+    }
+
+    #saveApiBtn {
+      width: 100%;
+      margin: 2px 0 8px;
+    }
+
     .sample-panel {
       min-height: 0;
       border-top: 1px solid var(--line);
@@ -1248,6 +1322,7 @@
         </aside>
 
         <div id="stage" class="stage-wrap">
+          <div id="stageZoom" class="stage-zoom">缩放 100% · Ctrl + 鼠标滚轮</div>
           <div id="stageCanvas" class="stage-canvas">
             <div class="lane-band asr"></div>
             <div class="lane-band dialog"></div>
@@ -1279,6 +1354,16 @@
             <div class="card">
               <h3>信息变化日志</h3>
               <div id="flowLog" class="card-body log"></div>
+            </div>
+            <div class="card">
+              <h3>DeepSeek 对话模型</h3>
+              <div class="card-body">
+                <label class="api-field">Base URL<input id="apiBaseUrl" type="text" placeholder="https://api.deepseek.com/v1"></label>
+                <label class="api-field">API Key<input id="apiKey" type="password" placeholder="填入后保存在当前浏览器"></label>
+                <label class="api-field">模型名<input id="apiModel" type="text" value="deepseek-v4-flash"></label>
+                <button id="saveApiBtn" class="btn primary" type="button">保存配置</button>
+                <div id="apiStatus" class="notice">未配置 API 时使用本地规则回复。</div>
+              </div>
             </div>
             <div class="card">
               <h3>教学说明</h3>
@@ -1400,7 +1485,13 @@
       flowSnapshots: [],
       micStream: null,
       keepListening: false,
-      restartingRecognition: false
+      restartingRecognition: false,
+      zoom: 1,
+      api: {
+        baseUrl: "",
+        apiKey: "",
+        model: "deepseek-v4-flash"
+      }
     };
 
     const app = document.getElementById("app");
@@ -1421,17 +1512,20 @@
     const heardText = document.getElementById("heardText");
     const heardSub = document.getElementById("heardSub");
     const micStatus = document.getElementById("micStatus");
+    const stageZoom = document.getElementById("stageZoom");
 
     function setup() {
       renderPalette();
       renderNodes();
       renderSamples();
+      loadApiConfig();
       bindControls();
       updateConfig();
       updateCanvasState();
       initSpeech();
       explainMicContext();
       window.addEventListener("resize", drawEdges);
+      stage.addEventListener("wheel", handleStageWheel, { passive: false });
       setTimeout(drawEdges, 80);
     }
 
@@ -1488,7 +1582,7 @@
         if (!el) return;
         const rect = stageCanvas.getBoundingClientRect();
         el.classList.add("on-canvas");
-        moveNode(el, e.clientX - rect.left - 56, e.clientY - rect.top - 56);
+        moveNode(el, (e.clientX - rect.left) / state.zoom - 56, (e.clientY - rect.top) / state.zoom - 56);
         updateCanvasState();
       });
     }
@@ -1507,7 +1601,7 @@
           if (samples[index].text) {
             document.getElementById("textInput").value = samples[index].text.split("。")[0];
           }
-          log("测试数据已选择", `${samples[index].title}：${samples[index].text}`, "sample");
+          addEventLog("测试数据已选择", `${samples[index].title}：${samples[index].text}`);
         });
       });
     }
@@ -1553,7 +1647,7 @@
     document.addEventListener("mousemove", e => {
       if (state.draggingNode) {
         const rect = stageCanvas.getBoundingClientRect();
-        moveNode(state.draggingNode.el, e.clientX - rect.left - state.draggingNode.dx, e.clientY - rect.top - state.draggingNode.dy);
+        moveNode(state.draggingNode.el, (e.clientX - rect.left) / state.zoom - state.draggingNode.dx, (e.clientY - rect.top) / state.zoom - state.draggingNode.dy);
       }
       if (state.connecting) drawEdges(e);
     });
@@ -1588,6 +1682,7 @@
       document.getElementById("sampleToggle").addEventListener("click", () => document.getElementById("samplePanel").classList.toggle("collapsed"));
       document.getElementById("chatCollapse").addEventListener("click", () => app.classList.add("chat-collapsed"));
       document.getElementById("chatMini").addEventListener("click", () => app.classList.remove("chat-collapsed"));
+      document.getElementById("saveApiBtn").addEventListener("click", saveApiConfig);
     }
 
     function toggleHead() {
@@ -1617,7 +1712,7 @@
       const key = `${from}->${to}`;
       if (!state.edges.some(edge => `${edge.from}->${edge.to}` === key)) {
         state.edges.push({ from, to });
-        log("连接完成", `${getDef(from).title} -> ${getDef(to).title}`, to);
+        addEventLog("连接完成", `${getDef(from).title} -> ${getDef(to).title}`);
       }
       drawEdges();
     }
@@ -1626,7 +1721,7 @@
       state.edges = [];
       state.activeLog = null;
       hideAllNodeData(true);
-      log("清空连线", "可以重新从节点右侧圆点拖线连接。", "mic");
+      addEventLog("清空连线", "可以重新从节点右侧圆点拖线连接。");
       drawEdges();
     }
 
@@ -1640,7 +1735,7 @@
         }
       });
       updateCanvasState();
-      log("推荐流程已搭建", "节点已按教材链路排列，可收起左右面板获得更大观察空间。", "dm");
+      addEventLog("推荐流程已搭建", "节点已按教材链路排列，可收起左右面板获得更大观察空间。");
       drawEdges();
     }
 
@@ -1672,7 +1767,7 @@
       if (state.connecting) {
         const p1 = handlePoint(state.connecting.from, "out");
         if (p1 && mouseEvent) {
-          const p2 = { x: mouseEvent.clientX - canvasRect.left, y: mouseEvent.clientY - canvasRect.top };
+          const p2 = { x: (mouseEvent.clientX - canvasRect.left) / state.zoom, y: (mouseEvent.clientY - canvasRect.top) / state.zoom };
           const ghost = document.createElementNS("http://www.w3.org/2000/svg", "path");
           ghost.setAttribute("d", curvePath(p1, p2));
           ghost.setAttribute("class", "edge ghost active");
@@ -1687,7 +1782,7 @@
       const handle = node.querySelector(`.handle.${kind}`);
       const s = stageCanvas.getBoundingClientRect();
       const h = handle.getBoundingClientRect();
-      return { x: h.left - s.left + h.width / 2, y: h.top - s.top + h.height / 2 };
+      return { x: (h.left - s.left + h.width / 2) / state.zoom, y: (h.top - s.top + h.height / 2) / state.zoom };
     }
 
     function curvePath(a, b) {
@@ -1745,7 +1840,7 @@
         input.addEventListener("change", () => {
           group.selected = input.value;
           updateConfig();
-          log(`${group.title}已选择`, `${group.options[input.value].name}：${group.options[input.value].desc}`, def.id);
+          addEventLog(`${group.title}已选择`, `${group.options[input.value].name}：${group.options[input.value].desc}`);
         });
       });
       modelPop.style.left = `${Math.min(stageCanvas.clientWidth - 300, Math.max(10, rect.left - canvasRect.left - 80))}px`;
@@ -1761,6 +1856,8 @@
       if (logData.snapshot) {
         state.activeLog = logData.snapshot;
         showSnapshotOnNodes(logData.snapshot);
+        stage.scrollTo({ left: 0, top: 0, behavior: "smooth" });
+        return;
       }
       const node = document.getElementById(`node-${logData.nodeId || "dm"}`) || document.getElementById("node-dm");
       const rect = node.getBoundingClientRect();
@@ -1786,6 +1883,7 @@
       if (state.activeLog) {
         state.activeLog = null;
         hideAllNodeData(true);
+        applyLogLayout(false);
       }
     }
 
@@ -1822,9 +1920,43 @@
 
     function showSnapshotOnNodes(snapshot) {
       hideAllNodeData(true);
+      applyLogLayout(true);
       Object.entries(snapshot.nodes || {}).forEach(([id, data]) => {
         showNodeData(id, data, true);
       });
+    }
+
+    function applyLogLayout(enabled) {
+      stageCanvas.classList.toggle("log-layout", enabled);
+      if (enabled) {
+        const positions = {
+          mic: [60, 70], vad: [270, 70], pre: [480, 70], feat: [690, 70], am: [900, 70], lm: [1110, 70],
+          nlu: [290, 370], dm: [560, 370], nlg: [830, 370],
+          text: [60, 670], lang: [270, 670], prosody: [480, 670], voice: [690, 670], unit: [900, 670], speaker: [1110, 670]
+        };
+        Object.entries(positions).forEach(([id, [x, y]]) => {
+          const el = document.getElementById(`node-${id}`);
+          if (el && el.classList.contains("on-canvas")) moveNode(el, x, y);
+        });
+        setZoom(Math.min(state.zoom, .9));
+      }
+      setTimeout(drawEdges, 80);
+    }
+
+    function handleStageWheel(e) {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.08 : 0.08;
+      setZoom(state.zoom + delta);
+    }
+
+    function setZoom(value) {
+      state.zoom = Math.max(.55, Math.min(1.45, value));
+      stageCanvas.style.transform = `scale(${state.zoom})`;
+      stageCanvas.style.width = `${100 / state.zoom}%`;
+      stageCanvas.style.height = `${100 / state.zoom}%`;
+      stageZoom.textContent = `缩放 ${Math.round(state.zoom * 100)}% · Ctrl + 鼠标滚轮`;
+      drawEdges();
     }
 
     function updateConfig() {
@@ -1840,6 +1972,57 @@
     function selectedOption(key) {
       const group = configOptions[key];
       return group.options[group.selected];
+    }
+
+    function loadApiConfig() {
+      try {
+        const saved = JSON.parse(localStorage.getItem("voiceFlowApiConfig") || "{}");
+        state.api = { ...state.api, ...saved };
+      } catch (err) {}
+      document.getElementById("apiBaseUrl").value = state.api.baseUrl || "https://api.deepseek.com/v1";
+      document.getElementById("apiKey").value = state.api.apiKey || "";
+      document.getElementById("apiModel").value = state.api.model || "deepseek-v4-flash";
+      updateApiStatus();
+    }
+
+    function saveApiConfig() {
+      state.api.baseUrl = document.getElementById("apiBaseUrl").value.trim().replace(/\/$/, "");
+      state.api.apiKey = document.getElementById("apiKey").value.trim();
+      state.api.model = document.getElementById("apiModel").value.trim() || "deepseek-v4-flash";
+      localStorage.setItem("voiceFlowApiConfig", JSON.stringify(state.api));
+      updateApiStatus();
+      addEventLog("DeepSeek 配置已保存", state.api.apiKey ? `模型：${state.api.model}` : "未填写 API Key，仍使用本地规则回复。");
+    }
+
+    function updateApiStatus() {
+      const status = document.getElementById("apiStatus");
+      if (!status) return;
+      status.textContent = state.api.apiKey
+        ? `已配置 ${state.api.model}。若浏览器跨域失败，需要通过后端代理调用。`
+        : "未配置 API 时使用本地规则回复。";
+    }
+
+    async function callDeepSeek(userText) {
+      if (!state.api.apiKey || !state.api.baseUrl) return null;
+      const url = `${state.api.baseUrl.replace(/\/$/, "")}/chat/completions`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${state.api.apiKey}`
+        },
+        body: JSON.stringify({
+          model: state.api.model || "deepseek-v4-flash",
+          messages: [
+            { role: "system", content: "你是一个自然、准确、适合初中课堂演示的中文语音助手。正常回答用户问题；当用户询问语音识别、语音合成或节点流程时，用简洁教学语言解释。" },
+            { role: "user", content: userText }
+          ],
+          temperature: 0.7
+        })
+      });
+      if (!res.ok) throw new Error(`DeepSeek API ${res.status}`);
+      const data = await res.json();
+      return data.choices?.[0]?.message?.content?.trim() || null;
     }
 
     function explainMicContext() {
@@ -1872,7 +2055,7 @@
         micStatus.querySelector("span:last-child").textContent = "授权失败";
         heardText.textContent = "无法获取麦克风";
         heardSub.textContent = "请用 http://localhost 打开页面，并确认浏览器地址栏权限不是禁用";
-        log("麦克风授权失败", err.message || "浏览器拒绝访问麦克风。", "mic");
+        addEventLog("麦克风授权失败", err.message || "浏览器拒绝访问麦克风。");
       }
     }
 
@@ -1901,7 +2084,7 @@
         state.recognition.onerror = event => {
           state.restartingRecognition = false;
           heardSub.textContent = `识别异常：${event.error}`;
-          log("语音识别异常", event.error, "am");
+          addEventLog("语音识别异常", event.error);
         };
         state.recognition.onend = () => {
           if (state.keepListening && !state.restartingRecognition) {
@@ -1937,12 +2120,12 @@
       voiceStage.classList.add("listening");
       heardText.textContent = "我在听...";
       heardSub.textContent = "声音输入 -> VAD -> 信号预处理";
-      if (writeLog) log("开始采集语音", "已保持麦克风会话，后续讲话无需重复授权。", "mic");
+      if (writeLog) addEventLog("开始采集语音", "已保持麦克风会话，后续讲话无需重复授权。");
       try {
         state.recognition.start();
       } catch (err) {
         stopRecognition(false);
-        log("语音识别启动失败", err.message || "识别服务未启动。", "am");
+        addEventLog("语音识别启动失败", err.message || "识别服务未启动。");
       }
     }
 
@@ -1976,16 +2159,23 @@
       handleUserText(value, "typed");
     }
 
-    function handleUserText(text, source) {
+    async function handleUserText(text, source) {
       state.lastText = text;
       addMessage("user", text);
-      const reply = makeReply(text);
       heardText.textContent = text;
       heardSub.textContent = source === "voice" ? "语音识别结果已送入对话系统" : "文本输入直接进入对话系统";
-      runFlow(text, reply).then(() => {
-        addMessage("ai", reply);
-        speak(reply);
-      });
+      let replySource = "本地规则";
+      let reply = "";
+      try {
+        reply = await callDeepSeek(text);
+        if (reply) replySource = state.api.model || "deepseek-v4-flash";
+      } catch (err) {
+        addEventLog("DeepSeek 调用失败", `${err.message}；已回退本地规则。`);
+      }
+      if (!reply) reply = makeReply(text);
+      await runFlow(text, reply, replySource);
+      addMessage("ai", reply);
+      speak(reply);
     }
 
     function makeReply(text) {
@@ -2007,18 +2197,18 @@
       return `你问的是：“${text}”。这是一个本地演示版助手，我会尽量按普通对话回答；如果需要准确联网信息或更强推理，可以接入豆包模型 API。`;
     }
 
-    async function runFlow(userText, replyText) {
+    async function runFlow(userText, replyText, replySource = "本地规则") {
       const sequence = ["mic", "vad", "pre", "feat", "am", "lm", "nlu", "dm", "nlg", "text", "lang", "prosody", "voice", "unit", "speaker"];
       const missing = sequence.filter(id => !isNodeVisible(id));
       if (missing.length || !hasRecommendedFlow()) {
         const msg = missing.length
           ? `请先把所有教材节点拖入画布。缺少：${missing.map(id => getDef(id).title).join("、")}`
           : "请先完成节点连线，或点击“自动搭建推荐流程”进行教师演示。";
-        log("流程未完成", msg, "dm");
+        addEventLog("流程未完成", msg);
         heardSub.textContent = msg;
         return;
       }
-      const dataByNode = buildDataMap(userText, replyText);
+      const dataByNode = buildDataMap(userText, replyText, replySource);
       const snapshot = {
         title: `对话流程 ${state.flowSnapshots.length + 1}`,
         time: new Date().toLocaleTimeString(),
@@ -2030,7 +2220,7 @@
       clearActive();
       hideAllNodeData(true);
       state.activeLog = null;
-      log("开始数据流动", "观察节点图标、虚线动画和每个节点下方日志信息栏。", "mic");
+      addEventLog("开始数据流动", "观察节点图标、虚线动画和每个节点下方日志信息栏。");
       for (let i = 0; i < sequence.length; i++) {
         const id = sequence[i];
         const node = document.getElementById(`node-${id}`);
@@ -2040,7 +2230,6 @@
         showPacketAtNode(id, dataByNode[id]);
         state.nodeData[id] = dataByNode[id];
         showNodeData(id, dataByNode[id], true);
-        log(def.title, dataByNode[id].summary, id, dataByNode[id].input, dataByNode[id].output, dataByNode[id].cost);
         activateEdge(sequence[i], sequence[i + 1]);
         await wait(i === 0 ? 420 : 560);
         node.classList.remove("processing");
@@ -2049,10 +2238,10 @@
       await wait(260);
       packet.classList.remove("show");
       clearActive();
-      log(snapshot.title, `用户：“${short(userText)}”；回复：“${short(replyText)}”`, "dm", userText, replyText, 0, snapshot);
+      addFlowLog(snapshot);
     }
 
-    function buildDataMap(userText, replyText) {
+    function buildDataMap(userText, replyText, replySource = "本地规则") {
       const feature = configOptions.feature.selected;
       const prosody = configOptions.prosody.selected;
       const library = configOptions.library.selected;
@@ -2088,8 +2277,8 @@
         am: make("am", featureText[0], "候选拼音/音素", `声学匹配：${featureText[1]}`, "声学模型把特征对应到发音候选。", 210),
         lm: make("lm", "候选拼音序列", `“${short(userText)}”`, "语言模型选择最合理文字", "结合上下文减少同音词错误。", 185),
         nlu: make("nlu", `“${short(userText)}”`, "意图与关键词", "理解用户问题", "本地演示会提取关键词；接入豆包后可做更强理解。", 145),
-        dm: make("dm", "意图 + 历史", "回复计划", "选择回答策略", "普通问题按通用对话回答，课程问题补充流程说明。", 130),
-        nlg: make("nlg", "回复计划", `“${short(replyText)}”`, "生成自然语言回复", "没有 API Key 时使用本地规则回复。", 160),
+        dm: make("dm", "意图 + 历史", "回复计划", `选择回答策略：${replySource}`, "普通问题正常回答，课程问题补充流程说明。", 130),
+        nlg: make("nlg", "回复计划", `“${short(replyText)}”`, `生成自然语言回复：${replySource}`, replySource === "本地规则" ? "未配置或调用失败时使用本地规则回复。" : "由 DeepSeek 对话模型生成回复。", 160),
         text: make("text", `“${short(replyText)}”`, "待处理文本", "文本进入 TTS", "准备进行读音和韵律处理。", 90),
         lang: make("lang", "待处理文本", "读音与词序列", "分词、多音字与词典规则", "把文字转为可朗读的符号序列。", 126),
         prosody: make("prosody", "读音序列", prosodyText, `韵律处理：${prosodyText}`, selectedOption("prosody").desc, 150),
@@ -2155,6 +2344,32 @@
         : `<div class="avatar"><span class="mini-logo"></span></div><div class="bubble">${escapeHtml(text)}</div>`;
       chatScroll.appendChild(row);
       chatScroll.scrollTop = chatScroll.scrollHeight;
+    }
+
+    function addFlowLog(snapshot) {
+      const data = {
+        title: `${snapshot.title} · ${snapshot.time}`,
+        text: `用户：“${short(snapshot.text)}”；回复：“${short(snapshot.reply)}”`,
+        nodeId: "dm",
+        input: snapshot.text,
+        output: snapshot.reply,
+        cost: 0,
+        snapshot
+      };
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "log-item";
+      item.innerHTML = `<strong>${escapeHtml(data.title)}</strong><span>${escapeHtml(data.text)}</span>`;
+      item.addEventListener("click", e => {
+        e.stopPropagation();
+        showLogPop(data);
+      });
+      logBox.prepend(item);
+      while (logBox.children.length > 12) logBox.lastElementChild.remove();
+    }
+
+    function addEventLog(title, text) {
+      heardSub.textContent = `${title}：${text}`;
     }
 
     function log(title, text, nodeId = "dm", input = "当前流程上下文", output = "节点处理结果", cost, snapshot = null) {
