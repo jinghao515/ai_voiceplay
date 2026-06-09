@@ -589,7 +589,7 @@
 
     .stage-canvas {
       position: relative;
-      min-width: 1120px;
+      min-width: 1680px;
       min-height: 820px;
       height: 100%;
       transform-origin: 0 0;
@@ -837,17 +837,30 @@
     }
 
     .stage-canvas.log-layout {
-      min-width: 1320px;
-      min-height: 980px;
+      min-width: 2380px;
+      min-height: 1460px;
     }
 
     .stage-canvas.log-layout .node-data {
-      width: 232px;
+      top: 118px;
+      width: 276px;
     }
 
     .stage-canvas.log-layout .node {
       z-index: 10;
     }
+
+    .stage-canvas.log-layout .lane-band {
+      height: 314px;
+    }
+
+    .stage-canvas.log-layout .lane-band.asr { top: 44px; }
+    .stage-canvas.log-layout .lane-band.dialog { top: 524px; }
+    .stage-canvas.log-layout .lane-band.tts { top: 1004px; }
+
+    .stage-canvas.log-layout .lane-label.asr { top: 20px; }
+    .stage-canvas.log-layout .lane-label.dialog { top: 500px; }
+    .stage-canvas.log-layout .lane-label.tts { top: 980px; }
 
     .node-data.show {
       display: block;
@@ -1104,32 +1117,6 @@
       border-radius: 6px;
     }
 
-    .api-field {
-      display: grid;
-      gap: 5px;
-      margin-bottom: 8px;
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 800;
-    }
-
-    .api-field input {
-      width: 100%;
-      min-width: 0;
-      height: 34px;
-      border: 1px solid #d2e2ed;
-      border-radius: 7px;
-      padding: 0 9px;
-      color: var(--ink);
-      background: #fff;
-      outline: 0;
-    }
-
-    #saveApiBtn {
-      width: 100%;
-      margin: 2px 0 8px;
-    }
-
     .sample-panel {
       min-height: 0;
       border-top: 1px solid var(--line);
@@ -1160,6 +1147,7 @@
 
     .sample-card {
       display: grid;
+      grid-template-columns: 1fr 28px;
       gap: 6px;
       align-content: start;
       min-height: 86px;
@@ -1168,22 +1156,67 @@
       border-radius: var(--radius);
       background: #f8fbfd;
       text-align: left;
+      cursor: pointer;
+      box-sizing: border-box;
+    }
+
+    .sample-card.selected {
+      border-color: var(--green);
+      background: #f3fbf6;
+    }
+
+    .sample-card:focus-visible {
+      outline: 3px solid rgba(38,109,211,.22);
+      outline-offset: 2px;
     }
 
     .sample-card strong {
       color: var(--ink);
       font-size: 12px;
+      grid-column: 1;
     }
 
     .sample-card span {
       color: var(--muted);
       font-size: 11px;
       line-height: 1.45;
+      grid-column: 1;
     }
 
     .sample-card audio {
       width: 100%;
       height: 30px;
+      grid-column: 1 / -1;
+    }
+
+    .sample-check {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: start;
+      justify-self: end;
+      width: 22px;
+      height: 22px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #bfd2df;
+      border-radius: 4px;
+      color: var(--green);
+      background: #fff;
+      font-size: 16px;
+      font-weight: 900;
+      line-height: 1;
+      box-sizing: border-box;
+    }
+
+    .sample-card.selected .sample-check {
+      border-color: var(--green);
+      background: #ecf9f1;
+    }
+
+    .sample-check span {
+      color: var(--green);
+      font-size: 15px;
+      line-height: 1;
     }
 
     @media (max-width: 1180px) {
@@ -1278,7 +1311,7 @@
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
             </button>
           </div>
-          <button id="stopSpeakBtn" class="icon-btn" title="停止朗读" aria-label="停止朗读">
+          <button id="stopSpeakBtn" class="icon-btn" title="结束对话并停止朗读" aria-label="结束对话并停止朗读">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
           </button>
         </div>
@@ -1358,11 +1391,7 @@
             <div class="card">
               <h3>DeepSeek 对话模型</h3>
               <div class="card-body">
-                <label class="api-field">Base URL<input id="apiBaseUrl" type="text" placeholder="https://api.deepseek.com/v1"></label>
-                <label class="api-field">API Key<input id="apiKey" type="password" placeholder="填入后保存在当前浏览器"></label>
-                <label class="api-field">模型名<input id="apiModel" type="text" value="deepseek-v4-flash"></label>
-                <button id="saveApiBtn" class="btn primary" type="button">保存配置</button>
-                <div id="apiStatus" class="notice">未配置 API 时使用本地规则回复。</div>
+                <div id="apiStatus" class="notice">正在读取 app.env 配置；未配置时使用本地规则回复。</div>
               </div>
             </div>
             <div class="card">
@@ -1408,21 +1437,21 @@
     };
 
     const nodeDefs = [
-      { id: "mic", lane: "ASR", type: "asr", title: "声音输入", desc: "麦克风采集人的语音信号。", input: "空气中的声波", output: "数字音频流", x: 40, y: 82 },
-      { id: "vad", lane: "ASR", type: "asr", title: "端点检测/VAD", desc: "判断用户是否正在说话，过滤静音片段。", input: "连续音频流", output: "有效语音片段", x: 205, y: 82 },
-      { id: "pre", lane: "ASR", type: "asr", title: "信号预处理", desc: "降噪、回声消除，削弱不利于识别的声音。", input: "含噪音频", output: "较干净的音频", x: 370, y: 82 },
-      { id: "feat", lane: "ASR", type: "asr", title: "特征提取", desc: "提取音调、能量、节奏和频谱特征。", input: "音频波形", output: "声学特征向量", x: 535, y: 82, configKey: "feature" },
-      { id: "am", lane: "ASR", type: "asr", title: "声学模型", desc: "把声音特征匹配为音素、拼音或候选音节。", input: "声学特征", output: "候选发音序列", x: 700, y: 82 },
-      { id: "lm", lane: "ASR", type: "asr", title: "语言模型", desc: "根据上下文判断最可能的文字序列。", input: "候选发音", output: "转写文本", x: 865, y: 82 },
-      { id: "nlu", lane: "对话", type: "dialog", title: "自然语言理解", desc: "提取用户意图、关键词和上下文。", input: "用户文本", output: "意图与槽位", x: 250, y: 352 },
-      { id: "dm", lane: "对话", type: "dialog", title: "对话管理", desc: "决定下一步行动，组织答复策略。", input: "意图与历史", output: "回复计划", x: 450, y: 352 },
-      { id: "nlg", lane: "对话", type: "dialog", title: "自然语言生成", desc: "生成适合用户问题的文字回答。", input: "回复计划", output: "回复文本", x: 650, y: 352 },
-      { id: "text", lane: "TTS", type: "tts", title: "文本输入", desc: "待朗读的回复文本进入合成系统。", input: "回复文本", output: "待处理文本", x: 40, y: 622 },
-      { id: "lang", lane: "TTS", type: "tts", title: "语言处理", desc: "分词、读音标注，结合词典规则处理多音字。", input: "待处理文本", output: "读音与词序列", x: 205, y: 622 },
-      { id: "prosody", lane: "TTS", type: "tts", title: "韵律处理", desc: "安排重音、语速、停顿和语气。", input: "读音序列", output: "带韵律标注文本", x: 370, y: 622, configKey: "prosody" },
-      { id: "voice", lane: "TTS", type: "tts", title: "语音库", desc: "提供不同年龄、性别和风格的声音单元。", input: "音色需求", output: "候选声音单元", x: 535, y: 622, configKey: "library" },
-      { id: "unit", lane: "TTS", type: "tts", title: "单元拼接", desc: "把基本声音单元排列组合并平滑连接。", input: "韵律标注 + 音库单元", output: "合成音频", x: 700, y: 622 },
-      { id: "speaker", lane: "TTS", type: "tts", title: "语音输出", desc: "播放最终合成的可听声音。", input: "合成音频", output: "扬声器声音", x: 865, y: 622 }
+      { id: "mic", lane: "ASR", type: "asr", title: "声音输入", desc: "麦克风采集人的语音信号。", input: "空气中的声波", output: "数字音频流", x: 240, y: 82 },
+      { id: "vad", lane: "ASR", type: "asr", title: "端点检测/VAD", desc: "判断用户是否正在说话，过滤静音片段。", input: "连续音频流", output: "有效语音片段", x: 460, y: 82 },
+      { id: "pre", lane: "ASR", type: "asr", title: "信号预处理", desc: "降噪、回声消除，削弱不利于识别的声音。", input: "含噪音频", output: "较干净的音频", x: 680, y: 82 },
+      { id: "feat", lane: "ASR", type: "asr", title: "特征提取", desc: "提取音调、能量、节奏和频谱特征。", input: "音频波形", output: "声学特征向量", x: 900, y: 82, configKey: "feature" },
+      { id: "am", lane: "ASR", type: "asr", title: "声学模型", desc: "把声音特征匹配为音素、拼音或候选音节。", input: "声学特征", output: "候选发音序列", x: 1120, y: 82 },
+      { id: "lm", lane: "ASR", type: "asr", title: "语言模型", desc: "根据上下文判断最可能的文字序列。", input: "候选发音", output: "转写文本", x: 1340, y: 82 },
+      { id: "nlu", lane: "对话", type: "dialog", title: "自然语言理解", desc: "提取用户意图、关键词和上下文。", input: "用户文本", output: "意图与槽位", x: 560, y: 352 },
+      { id: "dm", lane: "对话", type: "dialog", title: "对话管理", desc: "决定下一步行动，组织答复策略。", input: "意图与历史", output: "回复计划", x: 820, y: 352 },
+      { id: "nlg", lane: "对话", type: "dialog", title: "自然语言生成", desc: "生成适合用户问题的文字回答。", input: "回复计划", output: "回复文本", x: 1080, y: 352 },
+      { id: "text", lane: "TTS", type: "tts", title: "文本输入", desc: "待朗读的回复文本进入合成系统。", input: "回复文本", output: "待处理文本", x: 240, y: 622 },
+      { id: "lang", lane: "TTS", type: "tts", title: "语言处理", desc: "分词、读音标注，结合词典规则处理多音字。", input: "待处理文本", output: "读音与词序列", x: 460, y: 622 },
+      { id: "prosody", lane: "TTS", type: "tts", title: "韵律处理", desc: "安排重音、语速、停顿和语气。", input: "读音序列", output: "带韵律标注文本", x: 680, y: 622, configKey: "prosody" },
+      { id: "voice", lane: "TTS", type: "tts", title: "语音库", desc: "提供不同年龄、性别和风格的声音单元。", input: "音色需求", output: "候选声音单元", x: 900, y: 622, configKey: "library" },
+      { id: "unit", lane: "TTS", type: "tts", title: "单元拼接", desc: "把基本声音单元排列组合并平滑连接。", input: "韵律标注 + 音库单元", output: "合成音频", x: 1120, y: 622 },
+      { id: "speaker", lane: "TTS", type: "tts", title: "语音输出", desc: "播放最终合成的可听声音。", input: "合成音频", output: "扬声器声音", x: 1340, y: 622 }
     ];
 
     const configOptions = {
@@ -1486,6 +1515,11 @@
       micStream: null,
       keepListening: false,
       restartingRecognition: false,
+      silenceTimer: null,
+      pendingTranscript: "",
+      isProcessingVoice: false,
+      selectedSample: null,
+      preLogPositions: null,
       zoom: 1,
       api: {
         baseUrl: "",
@@ -1589,19 +1623,33 @@
 
     function renderSamples() {
       const body = document.getElementById("sampleBody");
-      body.innerHTML = samples.map(sample => `
-        <button class="sample-card" type="button" data-title="${escapeHtml(sample.title)}">
+      body.innerHTML = samples.map((sample, index) => `
+        <div class="sample-card ${state.selectedSample === index ? "selected" : ""}" role="button" tabindex="0" data-index="${index}" data-title="${escapeHtml(sample.title)}" aria-pressed="${state.selectedSample === index}">
           <strong>${escapeHtml(sample.title)} · ${sample.type}</strong>
           <span>${escapeHtml(sample.text)}</span>
+          <span class="sample-check" aria-hidden="true">${state.selectedSample === index ? "<span>√</span>" : ""}</span>
           ${sample.audio ? `<audio controls src="${sample.audio}"></audio>` : ""}
-        </button>
+        </div>
       `).join("");
       body.querySelectorAll(".sample-card").forEach((card, index) => {
-        card.addEventListener("click", () => {
+        const choose = () => {
+          state.selectedSample = index;
           if (samples[index].text) {
             document.getElementById("textInput").value = samples[index].text.split("。")[0];
+            state.lastText = samples[index].text;
           }
+          renderSamples();
           addEventLog("测试数据已选择", `${samples[index].title}：${samples[index].text}`);
+        };
+        card.addEventListener("click", event => {
+          if (event.target.closest("audio")) return;
+          choose();
+        });
+        card.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            choose();
+          }
         });
       });
     }
@@ -1669,7 +1717,10 @@
     function bindControls() {
       document.getElementById("autoBtn").addEventListener("click", autoBuild);
       document.getElementById("clearBtn").addEventListener("click", clearEdges);
-      document.getElementById("runBtn").addEventListener("click", () => runFlow(state.lastText, makeReply(state.lastText)));
+      document.getElementById("runBtn").addEventListener("click", () => {
+        const text = getActiveTestText();
+        runFlow(text, makeReply(text), "测试数据");
+      });
       document.getElementById("sendBtn").addEventListener("click", submitText);
       document.getElementById("textInput").addEventListener("keydown", e => {
         if (e.key === "Enter") submitText();
@@ -1682,7 +1733,6 @@
       document.getElementById("sampleToggle").addEventListener("click", () => document.getElementById("samplePanel").classList.toggle("collapsed"));
       document.getElementById("chatCollapse").addEventListener("click", () => app.classList.add("chat-collapsed"));
       document.getElementById("chatMini").addEventListener("click", () => app.classList.remove("chat-collapsed"));
-      document.getElementById("saveApiBtn").addEventListener("click", saveApiConfig);
     }
 
     function toggleHead() {
@@ -1737,6 +1787,7 @@
       updateCanvasState();
       addEventLog("推荐流程已搭建", "节点已按教材链路排列，可收起左右面板获得更大观察空间。");
       drawEdges();
+      centerStageViewport();
     }
 
     function updateCanvasState() {
@@ -1856,7 +1907,7 @@
       if (logData.snapshot) {
         state.activeLog = logData.snapshot;
         showSnapshotOnNodes(logData.snapshot);
-        stage.scrollTo({ left: 0, top: 0, behavior: "smooth" });
+        centerStageViewport(true);
         return;
       }
       const node = document.getElementById(`node-${logData.nodeId || "dm"}`) || document.getElementById("node-dm");
@@ -1929,18 +1980,72 @@
     function applyLogLayout(enabled) {
       stageCanvas.classList.toggle("log-layout", enabled);
       if (enabled) {
+        if (!state.preLogPositions) {
+          state.preLogPositions = {};
+          nodeDefs.forEach(def => {
+            const el = document.getElementById(`node-${def.id}`);
+            if (el && el.classList.contains("on-canvas")) {
+              state.preLogPositions[def.id] = [parseFloat(el.style.left) || def.x, parseFloat(el.style.top) || def.y];
+            }
+          });
+        }
         const positions = {
-          mic: [60, 70], vad: [270, 70], pre: [480, 70], feat: [690, 70], am: [900, 70], lm: [1110, 70],
-          nlu: [290, 370], dm: [560, 370], nlg: [830, 370],
-          text: [60, 670], lang: [270, 670], prosody: [480, 670], voice: [690, 670], unit: [900, 670], speaker: [1110, 670]
+          mic: [150, 80], vad: [500, 80], pre: [850, 80], feat: [1200, 80], am: [1550, 80], lm: [1900, 80],
+          nlu: [650, 560], dm: [1060, 560], nlg: [1470, 560],
+          text: [150, 1040], lang: [500, 1040], prosody: [850, 1040], voice: [1200, 1040], unit: [1550, 1040], speaker: [1900, 1040]
         };
         Object.entries(positions).forEach(([id, [x, y]]) => {
           const el = document.getElementById(`node-${id}`);
           if (el && el.classList.contains("on-canvas")) moveNode(el, x, y);
         });
-        setZoom(Math.min(state.zoom, .9));
+        setZoom(Math.min(state.zoom, .82));
+        centerStageViewport(true);
+      } else if (state.preLogPositions) {
+        Object.entries(state.preLogPositions).forEach(([id, [x, y]]) => {
+          const el = document.getElementById(`node-${id}`);
+          if (el && el.classList.contains("on-canvas")) moveNode(el, x, y);
+        });
+        state.preLogPositions = null;
+        centerStageViewport();
       }
       setTimeout(drawEdges, 80);
+    }
+
+    function centerStageViewport(includeVertical = false) {
+      requestAnimationFrame(() => {
+        const bounds = visibleNodeBounds();
+        const scale = state.zoom || 1;
+        if (bounds) {
+          const targetLeft = ((bounds.left + bounds.right) / 2) * scale - stage.clientWidth / 2;
+          stage.scrollLeft = Math.max(0, targetLeft);
+          if (includeVertical) {
+            const targetTop = ((bounds.top + bounds.bottom) / 2) * scale - stage.clientHeight / 2;
+            stage.scrollTop = Math.max(0, targetTop);
+          }
+          return;
+        }
+        stage.scrollLeft = Math.max(0, (stage.scrollWidth - stage.clientWidth) / 2);
+        if (includeVertical) stage.scrollTop = Math.max(0, (stage.scrollHeight - stage.clientHeight) / 2);
+      });
+    }
+
+    function visibleNodeBounds() {
+      const visible = nodeDefs
+        .map(def => document.getElementById(`node-${def.id}`))
+        .filter(el => el && el.classList.contains("on-canvas"));
+      if (!visible.length) return null;
+      return visible.reduce((bounds, el) => {
+        const left = parseFloat(el.style.left) || 0;
+        const top = parseFloat(el.style.top) || 0;
+        const right = left + el.offsetWidth;
+        const bottom = top + el.offsetHeight + (stageCanvas.classList.contains("log-layout") ? 160 : 0);
+        return {
+          left: Math.min(bounds.left, left),
+          top: Math.min(bounds.top, top),
+          right: Math.max(bounds.right, right),
+          bottom: Math.max(bounds.bottom, bottom)
+        };
+      }, { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
     }
 
     function handleStageWheel(e) {
@@ -1974,24 +2079,77 @@
       return group.options[group.selected];
     }
 
-    function loadApiConfig() {
-      try {
-        const saved = JSON.parse(localStorage.getItem("voiceFlowApiConfig") || "{}");
-        state.api = { ...state.api, ...saved };
-      } catch (err) {}
-      document.getElementById("apiBaseUrl").value = state.api.baseUrl || "https://api.deepseek.com/v1";
-      document.getElementById("apiKey").value = state.api.apiKey || "";
-      document.getElementById("apiModel").value = state.api.model || "deepseek-v4-flash";
+    function currentTtsProfile() {
+      const prosody = configOptions.prosody.selected;
+      const library = configOptions.library.selected;
+      const prosodyMap = {
+        happy: { rate: 1.12, pitchDelta: .14, label: "开心：语速稍快、音调上扬" },
+        sad: { rate: .82, pitchDelta: -.16, label: "悲伤：语速偏慢、音调下沉" },
+        slow: { rate: .68, pitchDelta: -.04, label: "慢速：语速明显降低、停顿感更强" },
+        strict: { rate: .96, pitchDelta: -.1, label: "严厉：速度稳定、音调偏低、重音更硬" }
+      };
+      const libraryMap = {
+        teacher: { basePitch: 1.04, voiceHint: /xiaoxiao|huihui|female|zh-cn|chinese|中文|普通话/i, label: "亲切教师：温和清晰的讲解感" },
+        youth: { basePitch: 1.2, voiceHint: /xiaoyi|xiaobei|female|zh-cn|chinese|中文|普通话/i, label: "活泼青年：音色更亮、互动感更强" },
+        serious: { basePitch: .82, voiceHint: /yunxi|xiaogang|male|zh-cn|chinese|中文|普通话/i, label: "严肃提醒：音调更低、表达更坚定" }
+      };
+      const p = prosodyMap[prosody];
+      const l = libraryMap[library];
+      return {
+        rate: p.rate,
+        pitch: Math.max(.5, Math.min(2, l.basePitch + p.pitchDelta)),
+        prosodyLabel: p.label,
+        libraryLabel: l.label,
+        voiceHint: l.voiceHint
+      };
+    }
+
+    function pickBrowserVoice(profile) {
+      const voices = state.voices.length ? state.voices : ("speechSynthesis" in window ? speechSynthesis.getVoices() : []);
+      const zhVoices = voices.filter(v => /zh|Chinese|中文|普通话/i.test(`${v.lang} ${v.name}`));
+      return zhVoices.find(v => profile.voiceHint.test(`${v.name} ${v.lang}`)) || zhVoices[0] || voices[0] || null;
+    }
+
+    function getActiveTestText() {
+      if (state.selectedSample !== null && samples[state.selectedSample]) {
+        return samples[state.selectedSample].text || state.lastText;
+      }
+      return state.lastText;
+    }
+
+    async function loadApiConfig() {
+      const envText = await fetchEnvText();
+      if (envText) {
+        const parsed = parseEnv(envText);
+        state.api.baseUrl = parsed.DEEPSEEK_BASE_URL || parsed.API_BASE_URL || state.api.baseUrl || "https://api.deepseek.com/v1";
+        state.api.apiKey = parsed.DEEPSEEK_API_KEY || parsed.API_KEY || "";
+        state.api.model = parsed.DEEPSEEK_MODEL || parsed.API_MODEL || "deepseek-v4-flash";
+      }
       updateApiStatus();
     }
 
-    function saveApiConfig() {
-      state.api.baseUrl = document.getElementById("apiBaseUrl").value.trim().replace(/\/$/, "");
-      state.api.apiKey = document.getElementById("apiKey").value.trim();
-      state.api.model = document.getElementById("apiModel").value.trim() || "deepseek-v4-flash";
-      localStorage.setItem("voiceFlowApiConfig", JSON.stringify(state.api));
-      updateApiStatus();
-      addEventLog("DeepSeek 配置已保存", state.api.apiKey ? `模型：${state.api.model}` : "未填写 API Key，仍使用本地规则回复。");
+    async function fetchEnvText() {
+      for (const file of ["app.env", ".env"]) {
+        try {
+          const res = await fetch(file, { cache: "no-store" });
+          if (res.ok) return await res.text();
+        } catch (err) {}
+      }
+      return "";
+    }
+
+    function parseEnv(text) {
+      const result = {};
+      text.split(/\r?\n/).forEach(line => {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith("#")) return;
+        const index = trimmed.indexOf("=");
+        if (index === -1) return;
+        const key = trimmed.slice(0, index).trim();
+        const value = trimmed.slice(index + 1).trim().replace(/^['"]|['"]$/g, "");
+        result[key] = value;
+      });
+      return result;
     }
 
     function updateApiStatus() {
@@ -2026,6 +2184,12 @@
     }
 
     function explainMicContext() {
+      if (location.protocol === "file:") {
+        micStatus.classList.add("fail");
+        micStatus.querySelector("span:last-child").textContent = "建议本地服务";
+        heardSub.textContent = "请用 localhost 打开页面，否则浏览器可能反复询问麦克风权限";
+        return;
+      }
       if (!window.isSecureContext && location.protocol !== "file:") {
         micStatus.classList.add("fail");
         micStatus.querySelector("span:last-child").textContent = "非安全页面";
@@ -2076,9 +2240,10 @@
           }
           const display = finalText || interim || "正在识别...";
           heardText.textContent = display;
-          heardSub.textContent = finalText ? "识别完成，进入对话系统" : "正在把声音特征匹配为文字";
-          if (finalText) {
-            handleUserText(finalText, "voice");
+          heardSub.textContent = "正在听，停止说话约 5 秒后自动处理";
+          if (finalText || interim) {
+            state.pendingTranscript = (finalText || interim).trim();
+            scheduleSilenceSubmit();
           }
         };
         state.recognition.onerror = event => {
@@ -2087,7 +2252,7 @@
           addEventLog("语音识别异常", event.error);
         };
         state.recognition.onend = () => {
-          if (state.keepListening && !state.restartingRecognition) {
+          if (state.keepListening && !state.restartingRecognition && !state.isProcessingVoice) {
             state.restartingRecognition = true;
             setTimeout(() => {
               state.restartingRecognition = false;
@@ -2119,7 +2284,7 @@
       document.getElementById("micBtn").classList.add("recording");
       voiceStage.classList.add("listening");
       heardText.textContent = "我在听...";
-      heardSub.textContent = "声音输入 -> VAD -> 信号预处理";
+      heardSub.textContent = "保持麦克风会话，停止说话约 5 秒后自动提交";
       if (writeLog) addEventLog("开始采集语音", "已保持麦克风会话，后续讲话无需重复授权。");
       try {
         state.recognition.start();
@@ -2140,6 +2305,9 @@
 
     function stopConversation() {
       state.keepListening = false;
+      clearTimeout(state.silenceTimer);
+      state.pendingTranscript = "";
+      state.isProcessingVoice = false;
       stopRecognition();
       if (state.micStream) {
         state.micStream.getTracks().forEach(track => track.stop());
@@ -2148,7 +2316,28 @@
       speechSynthesis.cancel();
       micStatus.classList.remove("ready");
       micStatus.querySelector("span:last-child").textContent = "已结束";
-      heardSub.textContent = "已结束对话；再次点击麦克风会重新授权";
+      heardSub.textContent = "已结束对话；再次点击麦克风会重新开始会话";
+    }
+
+    function scheduleSilenceSubmit() {
+      clearTimeout(state.silenceTimer);
+      state.silenceTimer = setTimeout(() => {
+        const text = state.pendingTranscript.trim();
+        state.pendingTranscript = "";
+        if (text) processVoiceTurn(text);
+      }, 5000);
+    }
+
+    async function processVoiceTurn(text) {
+      if (state.isProcessingVoice) return;
+      state.isProcessingVoice = true;
+      stopRecognition();
+      try {
+        await handleUserText(text, "voice");
+      } finally {
+        state.isProcessingVoice = false;
+        if (state.keepListening) startRecognition(false);
+      }
     }
 
     function submitText() {
@@ -2175,7 +2364,7 @@
       if (!reply) reply = makeReply(text);
       await runFlow(text, reply, replySource);
       addMessage("ai", reply);
-      speak(reply);
+      await speak(reply);
     }
 
     function makeReply(text) {
@@ -2245,6 +2434,7 @@
       const feature = configOptions.feature.selected;
       const prosody = configOptions.prosody.selected;
       const library = configOptions.library.selected;
+      const ttsProfile = currentTtsProfile();
       const featureText = {
         clean: ["清晰语音特征", "置信度 92% / 安静环境快"],
         noise: ["抗噪频谱特征", "置信度 94% / 杂音关键词稳定"],
@@ -2281,8 +2471,8 @@
         nlg: make("nlg", "回复计划", `“${short(replyText)}”`, `生成自然语言回复：${replySource}`, replySource === "本地规则" ? "未配置或调用失败时使用本地规则回复。" : "由 DeepSeek 对话模型生成回复。", 160),
         text: make("text", `“${short(replyText)}”`, "待处理文本", "文本进入 TTS", "准备进行读音和韵律处理。", 90),
         lang: make("lang", "待处理文本", "读音与词序列", "分词、多音字与词典规则", "把文字转为可朗读的符号序列。", 126),
-        prosody: make("prosody", "读音序列", prosodyText, `韵律处理：${prosodyText}`, selectedOption("prosody").desc, 150),
-        voice: make("voice", "韵律标注文本", voiceText, `选择${voiceText}`, selectedOption("library").desc, 140),
+        prosody: make("prosody", "读音序列", prosodyText, `韵律处理：${prosodyText}`, `${selectedOption("prosody").desc} 参数：语速 ${ttsProfile.rate.toFixed(2)}，音高 ${ttsProfile.pitch.toFixed(2)}。`, 150),
+        voice: make("voice", "韵律标注文本", voiceText, `选择${voiceText}`, `${selectedOption("library").desc} 当前朗读会按“${ttsProfile.libraryLabel}”调整浏览器 TTS。`, 140),
         unit: make("unit", "韵律 + 音色单元", "合成波形", "声音单元拼接成连续语音", "把多个语音片段平滑连接。", 190),
         speaker: make("speaker", "合成波形", "扬声器声音", "播放最终语音", "用户听到 AI 的回答。", 80)
       };
@@ -2322,18 +2512,22 @@
     }
 
     function speak(text) {
-      if (!("speechSynthesis" in window)) return;
+      if (!("speechSynthesis" in window)) return Promise.resolve();
       speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = "zh-CN";
-      const prosody = configOptions.prosody.selected;
-      const library = configOptions.library.selected;
-      utter.rate = prosody === "slow" ? .72 : prosody === "happy" ? 1.12 : prosody === "strict" ? 1.02 : .82;
-      utter.pitch = library === "youth" ? 1.22 : library === "serious" ? .82 : 1.04;
+      const profile = currentTtsProfile();
+      utter.rate = profile.rate;
+      utter.pitch = profile.pitch;
       utter.volume = 1;
-      const zhVoices = state.voices.filter(v => /zh|Chinese|中文|普通话/i.test(v.lang + v.name));
-      if (zhVoices.length) utter.voice = library === "serious" ? zhVoices[zhVoices.length - 1] : zhVoices[0];
-      speechSynthesis.speak(utter);
+      const voice = pickBrowserVoice(profile);
+      if (voice) utter.voice = voice;
+      addEventLog("语音合成参数", `${profile.prosodyLabel}；${profile.libraryLabel}；语速 ${profile.rate.toFixed(2)}，音高 ${profile.pitch.toFixed(2)}。`);
+      return new Promise(resolve => {
+        utter.onend = resolve;
+        utter.onerror = resolve;
+        speechSynthesis.speak(utter);
+      });
     }
 
     function addMessage(role, text) {
