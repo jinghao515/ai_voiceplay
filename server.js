@@ -151,34 +151,48 @@ async function handleChat(req, res) {
   });
 }
 
+function resolveProsody(value) {
+  if (value === "happy" || value === "开心") return "happy";
+  if (value === "sad" || value === "悲伤") return "sad";
+  if (value === "slow" || value === "慢速") return "slow";
+  if (value === "strict" || value === "严厉") return "strict";
+  return "natural";
+}
+
+function resolveLibrary(value) {
+  if (value === "teacher" || value === "亲切教师") return "teacher";
+  if (value === "youth" || value === "活泼青年") return "youth";
+  if (value === "serious" || value === "严肃提醒") return "serious";
+  return "teacher";
+}
+
 function ttsInstructions(nodeConfig = {}) {
-  const prosody = nodeConfig.prosody || "开心";
-  const library = nodeConfig.library || "亲切教师";
+  const prosody = resolveProsody(nodeConfig.prosodyKey || nodeConfig.prosody);
+  const library = resolveLibrary(nodeConfig.libraryKey || nodeConfig.library);
   const mood = {
-    "开心": "语气开心、有活力，音调上扬，语速略快。",
-    "悲伤": "语气低落、柔和，音调偏低，停顿更明显。",
-    "慢速": "语速明显放慢，吐字清晰，适合课堂讲解。",
-    "严厉": "语气坚定、严肃，重音更清楚，节奏稳定。"
+    happy: "语气开心、有活力，音调上扬，语速略快。",
+    sad: "语气低落、柔和，音调偏低，停顿更明显。",
+    slow: "语速明显放慢，吐字清晰，适合课堂讲解。",
+    strict: "语气坚定、严肃，重音更清楚，节奏稳定。"
   }[prosody] || "自然、清晰。";
   const role = {
-    "亲切教师": "像亲切教师一样温和、耐心、清晰。",
-    "活泼青年": "像活泼青年一样明亮、有互动感。",
-    "严肃提醒": "像严肃提醒一样沉稳、明确、有边界感。"
+    teacher: "像亲切教师一样温和、耐心、清晰。",
+    youth: "像活泼青年一样明亮、有互动感。",
+    serious: "像严肃提醒一样沉稳、明确、有边界感。"
   }[library] || "自然中文朗读。";
   return `${role}${mood}`;
 }
 
-function voiceKey(library) {
-  if (library === "活泼青年") return "youth";
-  if (library === "严肃提醒") return "serious";
-  return "teacher";
+function voiceKey(library, libraryKey) {
+  return resolveLibrary(libraryKey || library);
 }
 
-function speedRatio(prosody) {
-  if (prosody === "慢速") return 0.78;
-  if (prosody === "开心") return 1.12;
-  if (prosody === "悲伤") return 0.86;
-  if (prosody === "严厉") return 0.96;
+function speedRatio(prosody, prosodyKey) {
+  const key = resolveProsody(prosodyKey || prosody);
+  if (key === "slow") return 0.78;
+  if (key === "happy") return 1.12;
+  if (key === "sad") return 0.86;
+  if (key === "strict") return 0.96;
   return 1;
 }
 
@@ -209,25 +223,36 @@ async function handleTts(req, res) {
 }
 
 async function handleQwenTts(res, config, text, nodeConfig) {
-  const key = voiceKey(nodeConfig.library);
+  const key = voiceKey(nodeConfig.library, nodeConfig.libraryKey);
   const voice = config.qwen.voices[key] || config.qwen.voices.teacher;
-  const upstream = await fetch(`${config.qwen.baseUrl.replace(/\/$/, "")}/services/aigc/multimodal-generation/generation`, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${config.qwen.apiKey}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      model: config.qwen.model,
-      input: {
-        text,
-        voice,
-        language_type: "Chinese",
-        instructions: ttsInstructions(nodeConfig),
-        optimize_instructions: true
-      }
-    })
-  });
+  let upstream;
+  try {
+    upstream = await fetch(`${config.qwen.baseUrl.replace(/\/$/, "")}/services/aigc/multimodal-generation/generation`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${config.qwen.apiKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: config.qwen.model,
+        input: {
+          text,
+          voice,
+          language_type: "Chinese",
+          instructions: ttsInstructions(nodeConfig),
+          optimize_instructions: true
+        }
+      })
+    });
+  } catch (err) {
+    sendJson(res, 502, {
+      error: "Qwen TTS network request failed.",
+      detail: err.message,
+      cause: err.cause?.message || "",
+      url: `${config.qwen.baseUrl.replace(/\/$/, "")}/services/aigc/multimodal-generation/generation`
+    });
+    return;
+  }
   const data = await upstream.json().catch(() => ({}));
   if (!upstream.ok) {
     sendJson(res, upstream.status, { error: data.message || data.error?.message || `Qwen TTS ${upstream.status}` });
@@ -248,7 +273,7 @@ async function handleQwenTts(res, config, text, nodeConfig) {
 }
 
 async function handleVolcengineTts(res, config, text, nodeConfig) {
-  const key = voiceKey(nodeConfig.library);
+  const key = voiceKey(nodeConfig.library, nodeConfig.libraryKey);
   const voice = config.volcengine.voices[key] || config.volcengine.voices.teacher;
   if (!voice) {
     sendJson(res, 503, { error: "Volcengine voice_type is not configured." });
@@ -271,7 +296,7 @@ async function handleVolcengineTts(res, config, text, nodeConfig) {
       audio: {
         voice_type: voice,
         encoding: "mp3",
-        speed_ratio: speedRatio(nodeConfig.prosody)
+        speed_ratio: speedRatio(nodeConfig.prosody, nodeConfig.prosodyKey)
       },
       request: {
         reqid,

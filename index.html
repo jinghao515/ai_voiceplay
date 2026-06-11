@@ -2642,7 +2642,9 @@
           body: JSON.stringify({
             text,
             config: {
+              prosodyKey: configOptions.prosody.selected,
               prosody: selectedOption("prosody").name,
+              libraryKey: configOptions.library.selected,
               library: selectedOption("library").name
             }
           })
