@@ -1,6 +1,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 
 const root = __dirname;
 const port = Number(process.env.PORT || 8123);
@@ -38,10 +39,50 @@ loadEnvFile("app.env");
 
 function apiConfig() {
   return {
-    baseUrl: process.env.DEEPSEEK_BASE_URL || process.env.API_BASE_URL || "https://api.deepseek.com/v1",
+    baseUrl: process.env.DEEPSEEK_BASE_URL || process.env.API_BASE_URL || "https://api.deepseek.com",
     apiKey: process.env.DEEPSEEK_API_KEY || process.env.API_KEY || "",
     model: process.env.DEEPSEEK_MODEL || process.env.API_MODEL || "deepseek-v4-flash"
   };
+}
+
+function isRealValue(value) {
+  return Boolean(value && !/^replace-with-|^你的|^亲切教师音色|^活泼青年音色|^严肃提醒音色/i.test(String(value).trim()));
+}
+
+function ttsConfig() {
+  const provider = (process.env.TTS_PROVIDER || "").trim().toLowerCase();
+  return {
+    provider,
+    qwen: {
+      apiKey: process.env.DASHSCOPE_API_KEY || "",
+      baseUrl: process.env.QWEN_TTS_BASE_URL || "https://dashscope.aliyuncs.com/api/v1",
+      model: process.env.QWEN_TTS_MODEL || "qwen3-tts-instruct-flash",
+      voices: {
+        teacher: process.env.QWEN_TTS_VOICE_TEACHER || "Cherry",
+        youth: process.env.QWEN_TTS_VOICE_YOUTH || "Cherry",
+        serious: process.env.QWEN_TTS_VOICE_SERIOUS || "Cherry"
+      }
+    },
+    volcengine: {
+      appId: process.env.VOLC_TTS_APP_ID || "",
+      token: process.env.VOLC_TTS_TOKEN || "",
+      cluster: process.env.VOLC_TTS_CLUSTER || "",
+      baseUrl: process.env.VOLC_TTS_BASE_URL || "https://openspeech.bytedance.com/api/v1/tts",
+      voices: {
+        teacher: process.env.VOLC_TTS_VOICE_TEACHER || "",
+        youth: process.env.VOLC_TTS_VOICE_YOUTH || "",
+        serious: process.env.VOLC_TTS_VOICE_SERIOUS || ""
+      }
+    }
+  };
+}
+
+function ttsConfigured(config = ttsConfig()) {
+  if (config.provider === "qwen") return isRealValue(config.qwen.apiKey);
+  if (config.provider === "volcengine") {
+    return [config.volcengine.appId, config.volcengine.token, config.volcengine.cluster].every(isRealValue);
+  }
+  return false;
 }
 
 function sendJson(res, status, data) {
@@ -66,7 +107,7 @@ function readBody(req) {
 
 async function handleChat(req, res) {
   const config = apiConfig();
-  if (!config.apiKey) {
+  if (!isRealValue(config.apiKey)) {
     sendJson(res, 503, { error: "DeepSeek API key is not configured." });
     return;
   }
@@ -110,6 +151,154 @@ async function handleChat(req, res) {
   });
 }
 
+function ttsInstructions(nodeConfig = {}) {
+  const prosody = nodeConfig.prosody || "开心";
+  const library = nodeConfig.library || "亲切教师";
+  const mood = {
+    "开心": "语气开心、有活力，音调上扬，语速略快。",
+    "悲伤": "语气低落、柔和，音调偏低，停顿更明显。",
+    "慢速": "语速明显放慢，吐字清晰，适合课堂讲解。",
+    "严厉": "语气坚定、严肃，重音更清楚，节奏稳定。"
+  }[prosody] || "自然、清晰。";
+  const role = {
+    "亲切教师": "像亲切教师一样温和、耐心、清晰。",
+    "活泼青年": "像活泼青年一样明亮、有互动感。",
+    "严肃提醒": "像严肃提醒一样沉稳、明确、有边界感。"
+  }[library] || "自然中文朗读。";
+  return `${role}${mood}`;
+}
+
+function voiceKey(library) {
+  if (library === "活泼青年") return "youth";
+  if (library === "严肃提醒") return "serious";
+  return "teacher";
+}
+
+function speedRatio(prosody) {
+  if (prosody === "慢速") return 0.78;
+  if (prosody === "开心") return 1.12;
+  if (prosody === "悲伤") return 0.86;
+  if (prosody === "严厉") return 0.96;
+  return 1;
+}
+
+async function handleTts(req, res) {
+  const payload = JSON.parse(await readBody(req) || "{}");
+  const text = String(payload.text || "").trim();
+  if (!text) {
+    sendJson(res, 400, { error: "text is required" });
+    return;
+  }
+
+  const config = ttsConfig();
+  if (!ttsConfigured(config)) {
+    sendJson(res, 503, { error: "TTS is not configured." });
+    return;
+  }
+
+  const nodeConfig = payload.config || {};
+  if (config.provider === "qwen") {
+    await handleQwenTts(res, config, text, nodeConfig);
+    return;
+  }
+  if (config.provider === "volcengine") {
+    await handleVolcengineTts(res, config, text, nodeConfig);
+    return;
+  }
+  sendJson(res, 400, { error: `Unsupported TTS provider: ${config.provider}` });
+}
+
+async function handleQwenTts(res, config, text, nodeConfig) {
+  const key = voiceKey(nodeConfig.library);
+  const voice = config.qwen.voices[key] || config.qwen.voices.teacher;
+  const upstream = await fetch(`${config.qwen.baseUrl.replace(/\/$/, "")}/services/aigc/multimodal-generation/generation`, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${config.qwen.apiKey}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      model: config.qwen.model,
+      input: {
+        text,
+        voice,
+        language_type: "Chinese",
+        instructions: ttsInstructions(nodeConfig),
+        optimize_instructions: true
+      }
+    })
+  });
+  const data = await upstream.json().catch(() => ({}));
+  if (!upstream.ok) {
+    sendJson(res, upstream.status, { error: data.message || data.error?.message || `Qwen TTS ${upstream.status}` });
+    return;
+  }
+  const audioUrl = data.output?.audio?.url || data.output?.url || data.url;
+  if (!audioUrl) {
+    sendJson(res, 502, { error: "Qwen TTS did not return an audio URL.", raw: data });
+    return;
+  }
+  sendJson(res, 200, {
+    provider: "qwen",
+    model: config.qwen.model,
+    voice,
+    instructions: ttsInstructions(nodeConfig),
+    audioUrl
+  });
+}
+
+async function handleVolcengineTts(res, config, text, nodeConfig) {
+  const key = voiceKey(nodeConfig.library);
+  const voice = config.volcengine.voices[key] || config.volcengine.voices.teacher;
+  if (!voice) {
+    sendJson(res, 503, { error: "Volcengine voice_type is not configured." });
+    return;
+  }
+  const reqid = crypto.randomUUID();
+  const upstream = await fetch(config.volcengine.baseUrl, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer;${config.volcengine.token}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      app: {
+        appid: config.volcengine.appId,
+        token: config.volcengine.token,
+        cluster: config.volcengine.cluster
+      },
+      user: { uid: "voice-flow-lab" },
+      audio: {
+        voice_type: voice,
+        encoding: "mp3",
+        speed_ratio: speedRatio(nodeConfig.prosody)
+      },
+      request: {
+        reqid,
+        text,
+        operation: "query"
+      }
+    })
+  });
+  const data = await upstream.json().catch(() => ({}));
+  if (!upstream.ok || data.code) {
+    sendJson(res, upstream.status || 502, { error: data.message || `Volcengine TTS ${upstream.status}`, raw: data });
+    return;
+  }
+  const audioBase64 = data.data || data.audio || data.result?.data;
+  if (!audioBase64) {
+    sendJson(res, 502, { error: "Volcengine TTS did not return audio data.", raw: data });
+    return;
+  }
+  sendJson(res, 200, {
+    provider: "volcengine",
+    voice,
+    reqid,
+    audioBase64,
+    mime: "audio/mpeg"
+  });
+}
+
 function serveStatic(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   const pathname = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname);
@@ -134,11 +323,24 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === "GET" && req.url.startsWith("/api/config")) {
       const config = apiConfig();
-      sendJson(res, 200, { configured: Boolean(config.apiKey), model: config.model });
+      const tts = ttsConfig();
+      sendJson(res, 200, {
+        configured: isRealValue(config.apiKey),
+        model: config.model,
+        tts: {
+          provider: tts.provider || "browser",
+          configured: ttsConfigured(tts),
+          model: tts.provider === "qwen" ? tts.qwen.model : undefined
+        }
+      });
       return;
     }
     if (req.method === "POST" && req.url.startsWith("/api/chat")) {
       await handleChat(req, res);
+      return;
+    }
+    if (req.method === "POST" && req.url.startsWith("/api/tts")) {
+      await handleTts(req, res);
       return;
     }
     serveStatic(req, res);

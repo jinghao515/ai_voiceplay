@@ -15,6 +15,8 @@
 
 ## API 配置
 
+详细申请步骤见 [API_SETUP.md](API_SETUP.md)。你只需要复制 `app.env.example` 为 `app.env`，再填入 DeepSeek、Qwen3 TTS 或火山 TTS 的真实配置。
+
 网页不再显示 API Key 输入框。需要调用 DeepSeek 时，把 `app.env.example` 复制为 `app.env`，填写：
 
 ```env
@@ -39,5 +41,5 @@ node server.js
 
 - 语音识别：使用浏览器 Web Speech API，Chrome/Edge 在 `localhost` 或 HTTPS 下更稳定。
 - 语音合成：使用浏览器 SpeechSynthesis API。
-- 节点选择会影响前端演示：特征提取会改变右侧识别置信度与说明；韵律处理会改变朗读语速和音高；语音库会按“亲切教师、活泼青年、严肃提醒”选择可用中文浏览器音色并调整音高。页面会在日志状态中显示实际使用的浏览器音色名。
-- 如果需要 Qwen3 TTS、火山引擎或其他真实云端音色包，需要提供对应 TTS API 与后端代理。DeepSeek 负责文本对话，不直接生成带真实音色包的音频；当前版本先用浏览器 TTS 做课堂可听差异演示。
+- 语音合成：如果 `app.env` 配置了 Qwen3 TTS 或火山 TTS，网页会优先播放云端合成音频；未配置或调用失败时回退浏览器 SpeechSynthesis。
+- 节点选择会影响前端演示：特征提取会改变右侧识别置信度与说明；韵律处理会改变云端 TTS 指令或浏览器朗读参数；语音库会映射到“亲切教师、活泼青年、严肃提醒”对应音色。
