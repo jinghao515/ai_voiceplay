@@ -4,7 +4,7 @@
 
 ## 使用方式
 
-1. 推荐在本目录运行后端代理服务后打开页面：`node server.js`，再访问 `http://localhost:8123/`。不要直接用 `file://` 打开，否则浏览器可能反复询问麦克风权限。
+1. 推荐在本目录运行后端代理服务后打开页面：双击 `start_server.bat`，或在 PowerShell 运行 `.\start_server.ps1`，再访问 `http://localhost:8123/`。不要直接用 `file://` 打开，否则浏览器可能反复询问麦克风权限。
 2. 右侧画布初始为空。先从“节点信息简介”中拖入节点，再从节点右侧圆点连到下一个节点左侧圆点。
 3. 也可以点击“自动搭建推荐流程”进行教师快速演示。
 4. 点击“开始流动”，观察数据如何从声音变成文字，再从文字变成语音。
@@ -31,6 +31,18 @@ DEEPSEEK_MODEL=deepseek-v4-flash
 
 ```bash
 node server.js
+```
+
+如果 PowerShell 提示 `node` 不是可识别命令，说明 Node.js 没有加入系统 PATH。可以改用：
+
+```powershell
+.\start_server.ps1
+```
+
+或直接双击：
+
+```text
+start_server.bat
 ```
 
 打开 `http://localhost:8123/` 后，网页会优先检测 `/api/config`，再通过 `/api/chat` 调用 DeepSeek。这样 API Key 留在后端环境变量或 `app.env` 中，不会出现在网页输入框里。

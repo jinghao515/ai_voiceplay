@@ -110,8 +110,10 @@ VOLC_TTS_VOICE_SERIOUS=严肃提醒音色voice_type
 
 ```powershell
 cd "D:\桌面\初中ppt new\voice-flow-lab"
-node server.js
+.\start_server.ps1
 ```
+
+如果你已经安装并配置了 Node.js，也可以运行 `node server.js`。如果提示 `node` 无法识别，请使用 `start_server.ps1` 或双击 `start_server.bat`。
 
 打开：
 
