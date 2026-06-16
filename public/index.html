@@ -1,0 +1,3123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>语音识别与语音合成流程交互实验</title>
+  <style>
+    :root {
+      --bg: #edf5fb;
+      --panel: #ffffff;
+      --panel-soft: #f6fafc;
+      --ink: #14324a;
+      --muted: #617587;
+      --line: #cadbe8;
+      --blue: #266dd3;
+      --cyan: #17a5b8;
+      --green: #1f9d65;
+      --gold: #d89418;
+      --red: #d55757;
+      --violet: #6d62c9;
+      --radius: 8px;
+      --shadow: 0 18px 44px rgba(31, 75, 111, .13);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      overflow: hidden;
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+      background:
+        linear-gradient(90deg, rgba(38, 109, 211, .06) 1px, transparent 1px),
+        linear-gradient(0deg, rgba(38, 109, 211, .06) 1px, transparent 1px),
+        linear-gradient(135deg, #f9fcff, var(--bg));
+      background-size: 28px 28px, 28px 28px, auto;
+    }
+
+    button, input, select { font: inherit; }
+    button { border: 0; cursor: pointer; color: inherit; }
+
+    .app {
+      display: grid;
+      grid-template-columns: minmax(320px, .78fr) minmax(720px, 1.45fr);
+      gap: 14px;
+      height: 100vh;
+      padding: 14px;
+    }
+
+    .app.chat-collapsed {
+      grid-template-columns: 54px 1fr;
+    }
+
+    .app.chat-collapsed .chat-panel > :not(.chat-mini) {
+      display: none;
+    }
+
+    .chat-mini {
+      display: none;
+      height: 100%;
+      padding-top: 12px;
+      background: linear-gradient(180deg, #fff, #edf6ff);
+      place-items: start center;
+    }
+
+    .app.chat-collapsed .chat-mini {
+      display: grid;
+    }
+
+    .chat-panel,
+    .lab-panel {
+      min-height: 0;
+      border: 1px solid rgba(152, 180, 204, .72);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, .94);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .chat-panel {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      position: relative;
+    }
+
+    .chat-collapse-btn {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #d3e2f0;
+      border-radius: var(--radius);
+      color: #4c657b;
+      background: #fff;
+      flex: 0 0 auto;
+    }
+
+    .assistant-head,
+    .lab-head,
+    .collapse-head,
+    .sample-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .assistant-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, #fff, #f4f8fb);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    .logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 64% 35%, #fff 0 14%, transparent 15%),
+        conic-gradient(from 210deg, #22b7c8, #266dd3, #6d62c9, #22b7c8);
+      box-shadow: inset 0 0 0 7px #fff, 0 8px 18px rgba(35, 88, 148, .22);
+      flex: 0 0 auto;
+    }
+
+    h1, h2, h3, p { margin-top: 0; }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.22;
+      letter-spacing: 0;
+    }
+
+    .brand p,
+    .lab-title p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 10px;
+      border: 1px solid #d5e3ee;
+      border-radius: 999px;
+      background: #fff;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 0 4px rgba(216, 148, 24, .15);
+    }
+
+    .status-pill.ready .status-dot {
+      background: var(--green);
+      box-shadow: 0 0 0 4px rgba(31, 157, 101, .15);
+    }
+
+    .status-pill.fail .status-dot {
+      background: var(--red);
+      box-shadow: 0 0 0 4px rgba(213, 87, 87, .15);
+    }
+
+    .chat-scroll {
+      min-height: 0;
+      overflow: auto;
+      padding: 18px;
+      background: linear-gradient(180deg, rgba(246, 250, 252, .92), rgba(255,255,255,.95));
+    }
+
+    .msg-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+
+    .msg-row.user { justify-content: flex-end; }
+
+    .avatar {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--blue), var(--violet));
+      flex: 0 0 auto;
+    }
+
+    .msg-row.ai .avatar {
+      border: 1px solid #dce7ef;
+      background: #fff;
+    }
+
+    .mini-logo {
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      background: conic-gradient(from 210deg, #22b7c8, #266dd3, #6d62c9, #22b7c8);
+    }
+
+    .bubble {
+      max-width: 82%;
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      line-height: 1.55;
+      font-size: 14px;
+      box-shadow: 0 10px 26px rgba(30, 73, 132, .08);
+    }
+
+    .ai .bubble {
+      background: #fff;
+      border: 1px solid #e4edf3;
+    }
+
+    .user .bubble {
+      color: #fff;
+      background: linear-gradient(135deg, var(--blue), var(--violet));
+    }
+
+    .voice-stage {
+      padding: 16px;
+      border-top: 1px solid var(--line);
+      background: linear-gradient(180deg, #fff, #f5f9fc);
+    }
+
+    .heard {
+      min-height: 54px;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+
+    .heard strong {
+      display: block;
+      color: var(--blue);
+      font-size: clamp(20px, 2.1vw, 30px);
+      line-height: 1.22;
+      letter-spacing: 0;
+    }
+
+    .heard span {
+      display: block;
+      margin-top: 4px;
+      color: #8295a6;
+      font-size: 13px;
+    }
+
+    .wave-wrap {
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 11px;
+    }
+
+    .wave {
+      width: min(300px, 92%);
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .bar {
+      width: 4px;
+      height: 12px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #22b7c8, #6d62c9);
+      animation: idleWave 1.4s ease-in-out infinite;
+      opacity: .72;
+    }
+
+    .bar:nth-child(2n) { animation-delay: -.2s; }
+    .bar:nth-child(3n) { animation-delay: -.45s; }
+    .bar:nth-child(4n) { animation-delay: -.7s; }
+    .listening .bar { animation-duration: .62s; opacity: 1; }
+
+    @keyframes idleWave {
+      0%, 100% { transform: scaleY(.45); }
+      50% { transform: scaleY(1.8); }
+    }
+
+    .mic-row {
+      display: grid;
+      grid-template-columns: 44px 1fr 44px;
+      gap: 10px;
+      align-items: center;
+      padding: 10px;
+      border: 1px solid #d7e4ee;
+      border-radius: 999px;
+      background: #fff;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: #526779;
+      background: #edf5fb;
+      transition: transform .18s ease, background .18s ease;
+    }
+
+    .icon-btn:hover { transform: translateY(-1px); }
+
+    .mic-btn {
+      color: #fff;
+      background: linear-gradient(135deg, #22b7c8, #6d62c9);
+      box-shadow: 0 10px 22px rgba(38, 109, 211, .24);
+    }
+
+    .mic-btn.recording {
+      animation: pulseMic 1s ease-in-out infinite;
+      background: linear-gradient(135deg, #d55757, #6d62c9);
+    }
+
+    @keyframes pulseMic {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(213, 87, 87, .28); }
+      50% { box-shadow: 0 0 0 12px rgba(213, 87, 87, 0); }
+    }
+
+    .text-entry {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .text-entry input {
+      width: 100%;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      color: var(--ink);
+      background: transparent;
+      font-size: 14px;
+    }
+
+    .send-btn {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: #fff;
+      background: var(--blue);
+      flex: 0 0 auto;
+    }
+
+    .lab-panel {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      position: relative;
+    }
+
+    .lab-panel.head-collapsed {
+      grid-template-rows: 42px 1fr auto;
+    }
+
+    .lab-head {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255,255,255,.93);
+    }
+
+    .lab-title h2 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: 0;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 34px;
+      padding: 8px 11px;
+      border: 1px solid #d2e1ed;
+      border-radius: var(--radius);
+      background: #fff;
+      color: #42586d;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .btn.primary {
+      border-color: transparent;
+      color: #fff;
+      background: linear-gradient(135deg, var(--blue), var(--cyan));
+    }
+
+    .btn.good {
+      border-color: transparent;
+      color: #fff;
+      background: linear-gradient(135deg, var(--green), var(--cyan));
+    }
+
+    .btn.icon-only,
+    .collapse-tab {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+    }
+
+    .lab-panel.head-collapsed .lab-title,
+    .lab-panel.head-collapsed .toolbar .btn:not(.collapse-tab) {
+      display: none;
+    }
+
+    .lab-panel.head-collapsed .lab-head {
+      justify-content: flex-end;
+      padding: 4px 8px;
+    }
+
+    .workspace {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 220px 1fr 286px;
+      gap: 12px;
+      padding: 12px;
+      transition: grid-template-columns .2s ease;
+    }
+
+    .workspace.palette-collapsed { grid-template-columns: 42px 1fr 286px; }
+    .workspace.inspector-collapsed { grid-template-columns: 220px 1fr 42px; }
+    .workspace.palette-collapsed.inspector-collapsed { grid-template-columns: 42px 1fr 42px; }
+
+    .palette,
+    .inspector {
+      min-height: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(255,255,255,.88);
+    }
+
+    .palette,
+    .inspector {
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .collapse-head {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      min-height: 42px;
+      padding: 8px 9px 8px 12px;
+      border-bottom: 1px solid var(--line);
+      background: #fff;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .collapsed .collapse-title,
+    .collapsed .palette-list,
+    .collapsed .inspector-body {
+      display: none;
+    }
+
+    .collapsed .collapse-head {
+      height: 100%;
+      padding: 8px 4px;
+      align-items: flex-start;
+      justify-content: center;
+      border-bottom: 0;
+    }
+
+    .collapsed .collapse-toggle {
+      transform: rotate(180deg);
+    }
+
+    .collapse-toggle {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border-radius: 7px;
+      color: #426077;
+      background: #edf5fb;
+      flex: 0 0 auto;
+    }
+
+    .palette-list,
+    .inspector-body {
+      min-height: 0;
+      overflow: auto;
+      padding: 10px;
+      scrollbar-gutter: stable;
+    }
+
+    .palette-list {
+      display: block;
+      gap: 8px;
+      align-content: start;
+      max-height: 100%;
+      overscroll-behavior: contain;
+    }
+
+    .palette-node {
+      border: 1px solid #d8e6f0;
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, #fff, #f6fafc);
+      cursor: grab;
+      user-select: none;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .palette-node-top {
+      display: grid;
+      grid-template-columns: 42px 1fr;
+      gap: 9px;
+      align-items: center;
+      padding: 9px;
+    }
+
+    .palette-node strong {
+      display: block;
+      font-size: 13px;
+      line-height: 1.25;
+    }
+
+    .palette-node small {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
+    .palette-info {
+      display: none;
+      padding: 9px;
+      border-top: 1px solid #e4edf3;
+      color: var(--muted);
+      background: #f8fbfd;
+      font-size: 12px;
+      line-height: 1.5;
+      min-height: 92px;
+      max-height: min(280px, 52vh);
+      overflow: auto;
+      resize: vertical;
+      scrollbar-gutter: stable;
+      box-sizing: border-box;
+    }
+
+    .palette-node.open .palette-info { display: block; }
+
+    .palette-info .resize-note {
+      display: block;
+      margin-top: 7px;
+      padding-top: 6px;
+      border-top: 1px dashed #d7e5ef;
+      color: #6e879b;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
+    .stage-wrap {
+      position: relative;
+      min-height: 0;
+      overflow: auto;
+      border: 1px solid #bcd2e2;
+      border-radius: var(--radius);
+      background:
+        linear-gradient(90deg, rgba(38,109,211,.055) 1px, transparent 1px),
+        linear-gradient(0deg, rgba(38,109,211,.055) 1px, transparent 1px),
+        #f8fcff;
+      background-size: 24px 24px, 24px 24px, auto;
+    }
+
+    .stage-canvas {
+      position: relative;
+      min-width: 1680px;
+      min-height: 820px;
+      height: 100%;
+      transform-origin: 0 0;
+      transition: transform .12s ease;
+    }
+
+    .stage-zoom {
+      position: sticky;
+      left: 12px;
+      top: 12px;
+      z-index: 40;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin: 10px;
+      padding: 6px 9px;
+      border: 1px solid #cfe0ec;
+      border-radius: 999px;
+      color: #466178;
+      background: rgba(255,255,255,.94);
+      box-shadow: 0 10px 22px rgba(31,75,111,.1);
+      font-size: 12px;
+      font-weight: 800;
+      pointer-events: none;
+    }
+
+    .lane-band {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      height: 196px;
+      border: 1px dashed rgba(94, 127, 152, .32);
+      border-radius: var(--radius);
+      background: rgba(255,255,255,.36);
+      pointer-events: none;
+    }
+
+    .lane-band.asr { top: 44px; }
+    .lane-band.dialog { top: 314px; }
+    .lane-band.tts { top: 584px; }
+
+    .lane-label {
+      position: absolute;
+      left: 24px;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.94);
+      color: #49627f;
+      font-size: 12px;
+      font-weight: 900;
+      box-shadow: 0 8px 18px rgba(44, 92, 150, .08);
+      pointer-events: none;
+    }
+
+    .lane-label.asr { top: 20px; }
+    .lane-label.dialog { top: 290px; }
+    .lane-label.tts { top: 560px; }
+
+    .empty-hint {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      z-index: 3;
+      width: min(430px, calc(100% - 40px));
+      padding: 16px;
+      border: 1px dashed #a8c6dc;
+      border-radius: var(--radius);
+      background: rgba(255,255,255,.92);
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.6;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 14px 36px rgba(31,75,111,.08);
+    }
+
+    .empty-hint strong {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--ink);
+      font-size: 15px;
+    }
+
+    .stage-canvas.has-nodes .empty-hint {
+      display: none;
+    }
+
+    .flow-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    .edge {
+      fill: none;
+      stroke: rgba(48, 103, 176, .76);
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-dasharray: 8 8;
+      animation: dashMove 1.1s linear infinite paused;
+    }
+
+    .edge.active {
+      stroke: var(--blue);
+      animation-play-state: running;
+    }
+
+    .edge.ghost {
+      stroke: rgba(106, 129, 150, .55);
+      stroke-width: 2;
+    }
+
+    @keyframes dashMove {
+      to { stroke-dashoffset: -32; }
+    }
+
+    .node {
+      position: absolute;
+      z-index: 5;
+      width: 126px;
+      min-height: 132px;
+      display: none;
+      justify-items: center;
+      gap: 6px;
+      cursor: grab;
+      user-select: none;
+      color: var(--ink);
+    }
+
+    .node.on-canvas {
+      display: grid;
+    }
+
+    .node-visual {
+      position: relative;
+      width: 78px;
+      height: 72px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #c7dceb;
+      border-radius: 16px 16px 8px 8px;
+      background: linear-gradient(180deg, #fff, #eff7fb);
+      box-shadow: 0 12px 26px rgba(30, 73, 132, .1);
+      transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+    }
+
+    .node:hover .node-visual,
+    .node.active .node-visual {
+      border-color: var(--blue);
+      box-shadow: 0 16px 36px rgba(38,109,211,.18);
+      transform: translateY(-2px);
+    }
+
+    .node.processing .node-visual {
+      border-color: var(--green);
+      box-shadow: 0 0 0 4px rgba(31,157,101,.12), 0 16px 36px rgba(38,109,211,.18);
+    }
+
+    .node.asr .node-visual { background: linear-gradient(180deg, #fff, #edf7fb); }
+    .node.dialog .node-visual { background: linear-gradient(180deg, #fff, #f3f0fb); }
+    .node.tts .node-visual { background: linear-gradient(180deg, #fff, #f0faf4); }
+
+    .node-title {
+      width: 126px;
+      min-height: 34px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      text-align: center;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 900;
+      line-height: 1.25;
+      letter-spacing: 0;
+    }
+
+    .node svg,
+    .node-icon svg,
+    .icon {
+      width: 22px;
+      height: 22px;
+      display: inline-block;
+      vertical-align: -5px;
+    }
+
+    .node-visual svg {
+      width: 36px;
+      height: 36px;
+      color: #266dd3;
+      stroke-width: 1.9;
+    }
+
+    .node.dialog .node-visual svg { color: var(--violet); }
+    .node.tts .node-visual svg { color: var(--green); }
+
+    .model-toggle {
+      position: absolute;
+      left: 50%;
+      bottom: -10px;
+      width: 26px;
+      height: 26px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #cbddea;
+      border-radius: 50%;
+      color: #3f617c;
+      background: #fff;
+      box-shadow: 0 8px 16px rgba(31,75,111,.12);
+      transform: translateX(-50%);
+      z-index: 7;
+      overflow: hidden;
+      padding: 0;
+    }
+
+    .model-toggle .icon {
+      width: 15px;
+      height: 15px;
+      vertical-align: 0;
+    }
+
+    .model-toggle:hover { background: #edf5fb; }
+
+    .node-data {
+      position: absolute;
+      left: 50%;
+      top: 108px;
+      z-index: 9;
+      width: clamp(280px, 25vw, 360px);
+      max-height: min(360px, 48vh);
+      display: none;
+      padding: 9px;
+      border: 1px solid #cde0ec;
+      border-radius: var(--radius);
+      background: rgba(255,255,255,.98);
+      color: #405a70;
+      box-shadow: 0 14px 34px rgba(25,72,132,.16);
+      transform: translateX(-50%);
+      pointer-events: auto;
+      overflow: auto;
+      resize: both;
+      scrollbar-gutter: stable;
+    }
+
+    .stage-canvas.log-layout {
+      min-width: 2840px;
+      min-height: 1720px;
+    }
+
+    .stage-canvas.log-layout .node-data {
+      top: 118px;
+      width: 360px;
+      max-height: 340px;
+    }
+
+    .stage-canvas.log-layout .node {
+      z-index: 10;
+    }
+
+    .stage-canvas.log-layout .lane-band {
+      height: 360px;
+    }
+
+    .stage-canvas.log-layout .lane-band.asr { top: 44px; }
+    .stage-canvas.log-layout .lane-band.dialog { top: 626px; }
+    .stage-canvas.log-layout .lane-band.tts { top: 1208px; }
+
+    .stage-canvas.log-layout .lane-label.asr { top: 20px; }
+    .stage-canvas.log-layout .lane-label.dialog { top: 602px; }
+    .stage-canvas.log-layout .lane-label.tts { top: 1184px; }
+
+    .node-data.show {
+      display: block;
+    }
+
+    .node-data h4 {
+      margin: 0 0 6px;
+      font-size: 12px;
+      color: var(--ink);
+    }
+
+    .node-data-flow {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+      gap: 6px;
+      align-items: stretch;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
+    .node-data-cell {
+      min-height: 46px;
+      max-height: 76px;
+      display: block;
+      padding: 6px;
+      border-radius: 7px;
+      background: #f2f8fc;
+      text-align: left;
+      overflow: auto;
+      word-break: break-word;
+      scrollbar-gutter: stable;
+    }
+
+    .node-data-arrow {
+      color: var(--blue);
+      font-weight: 900;
+      text-align: center;
+      align-self: center;
+    }
+
+    .node-data small {
+      display: block;
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.35;
+    }
+
+    .node-data-detail {
+      display: grid;
+      gap: 6px;
+      margin-top: 7px;
+      font-size: 10.5px;
+      line-height: 1.45;
+    }
+
+    .node-data-detail b {
+      color: #315070;
+    }
+
+    .node-data-detail pre {
+      max-height: 132px;
+      overflow: auto;
+      margin: 2px 0 0;
+      padding: 6px;
+      border-radius: 6px;
+      background: #f6fafc;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    .node-data audio {
+      width: 100%;
+      height: 30px;
+      margin-top: 4px;
+    }
+
+    .node-data a {
+      color: var(--blue);
+      word-break: break-all;
+    }
+
+    .handle {
+      position: absolute;
+      top: 36px;
+      width: 13px;
+      height: 13px;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      background: var(--blue);
+      box-shadow: 0 0 0 2px rgba(38,109,211,.25);
+      cursor: crosshair;
+      z-index: 8;
+    }
+
+    .handle.in { left: 0; }
+    .handle.out { right: 0; }
+
+    .tooltip,
+    .model-pop,
+    .log-pop {
+      position: absolute;
+      z-index: 30;
+      width: 286px;
+      display: none;
+      padding: 12px;
+      border: 1px solid #cde0ec;
+      border-radius: var(--radius);
+      background: rgba(255,255,255,.98);
+      box-shadow: 0 18px 48px rgba(25,72,132,.18);
+    }
+
+    .tooltip {
+      pointer-events: none;
+    }
+
+    .tooltip.show,
+    .model-pop.show,
+    .log-pop.show { display: block; }
+
+    .tooltip h4,
+    .model-pop h4,
+    .log-pop h4 {
+      margin: 0 0 7px;
+      font-size: 14px;
+      line-height: 1.25;
+    }
+
+    .tooltip p,
+    .model-pop p,
+    .log-pop p {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .io {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .io div {
+      padding: 7px;
+      border-radius: 7px;
+      background: #f3f8fb;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
+    .io b {
+      display: block;
+      margin-bottom: 3px;
+      color: #315070;
+    }
+
+    .model-options {
+      display: grid;
+      gap: 7px;
+      margin-top: 8px;
+    }
+
+    .model-option {
+      display: grid;
+      grid-template-columns: 18px 1fr;
+      gap: 7px;
+      align-items: start;
+      padding: 8px;
+      border: 1px solid #e0eaf2;
+      border-radius: 7px;
+      background: #f8fbfd;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .model-option input { margin-top: 2px; }
+
+    .model-option strong {
+      display: block;
+      color: var(--ink);
+      font-size: 12px;
+    }
+
+    .model-copy {
+      display: block;
+      color: var(--ink);
+    }
+
+    .model-desc {
+      display: none;
+      margin-top: 3px;
+      color: var(--muted);
+    }
+
+    .model-pop.expanded .model-desc { display: block; }
+
+    .packet {
+      position: absolute;
+      z-index: 6;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      max-width: 230px;
+      padding: 7px 9px;
+      border: 1px solid #cde0ec;
+      border-radius: 999px;
+      background: #fff;
+      color: #315070;
+      box-shadow: 0 10px 24px rgba(38,92,155,.15);
+      font-size: 12px;
+      font-weight: 800;
+      pointer-events: none;
+    }
+
+    .packet.show {
+      display: inline-flex;
+      animation: packetFloat .8s ease both;
+    }
+
+    @keyframes packetFloat {
+      from { transform: translate(-50%, -50%) scale(.86); opacity: 0; }
+      to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    }
+
+    .card {
+      border: 1px solid #d7e6f0;
+      border-radius: var(--radius);
+      background: #fff;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .card h3,
+    .sample-panel h3 {
+      margin: 0;
+      padding: 10px 11px;
+      border-bottom: 1px solid #e5eef4;
+      font-size: 13px;
+    }
+
+    .card-body {
+      padding: 10px 11px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .effect-box {
+      padding: 9px;
+      border-left: 3px solid var(--blue);
+      border-radius: 6px;
+      background: #f2f8fc;
+      color: #405a70;
+    }
+
+    .log {
+      display: grid;
+      gap: 7px;
+      max-height: 260px;
+      overflow: auto;
+    }
+
+    .log-item {
+      display: grid;
+      gap: 3px;
+      padding: 8px;
+      border: 1px solid #e1ebf2;
+      border-radius: 7px;
+      background: #f8fbfd;
+      text-align: left;
+    }
+
+    .log-item strong {
+      color: var(--ink);
+      font-size: 12px;
+    }
+
+    .log-item span {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .log-item:hover { border-color: #bcd6e8; }
+
+    .notice {
+      padding: 8px;
+      border-left: 3px solid var(--gold);
+      background: #fff8e9;
+      color: #76581c;
+      border-radius: 6px;
+    }
+
+    .sample-panel {
+      min-height: 0;
+      border-top: 1px solid var(--line);
+      background: rgba(255,255,255,.94);
+    }
+
+    .sample-panel.collapsed .sample-body { display: none; }
+    .sample-panel.collapsed .sample-toggle { transform: rotate(180deg); }
+
+    .sample-head {
+      min-height: 42px;
+      padding: 7px 12px;
+    }
+
+    .sample-head h3 {
+      padding: 0;
+      border-bottom: 0;
+    }
+
+    .sample-body {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      max-height: 168px;
+      overflow: auto;
+      padding: 0 12px 12px;
+    }
+
+    .sample-card {
+      display: grid;
+      grid-template-columns: 1fr 28px;
+      gap: 6px;
+      align-content: start;
+      min-height: 86px;
+      padding: 9px;
+      border: 1px solid #dbe8f0;
+      border-radius: var(--radius);
+      background: #f8fbfd;
+      text-align: left;
+      cursor: pointer;
+      box-sizing: border-box;
+    }
+
+    .sample-card.selected {
+      border-color: var(--green);
+      background: #f3fbf6;
+    }
+
+    .sample-card:focus-visible {
+      outline: 3px solid rgba(38,109,211,.22);
+      outline-offset: 2px;
+    }
+
+    .sample-card strong {
+      color: var(--ink);
+      font-size: 12px;
+      grid-column: 1;
+    }
+
+    .sample-card span {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.45;
+      grid-column: 1;
+    }
+
+    .sample-card audio {
+      width: 100%;
+      height: 30px;
+      grid-column: 1 / -1;
+    }
+
+    .sample-check {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: start;
+      justify-self: end;
+      width: 22px;
+      height: 22px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #bfd2df;
+      border-radius: 4px;
+      color: var(--green);
+      background: #fff;
+      font-size: 16px;
+      font-weight: 900;
+      line-height: 1;
+      box-sizing: border-box;
+    }
+
+    .sample-card.selected .sample-check {
+      border-color: var(--green);
+      background: #ecf9f1;
+    }
+
+    .sample-check span {
+      color: var(--green);
+      font-size: 15px;
+      line-height: 1;
+    }
+
+    @media (max-width: 1180px) {
+      body { overflow: auto; }
+      .app {
+        height: auto;
+        min-height: 100vh;
+        grid-template-columns: 1fr;
+      }
+      .chat-panel { min-height: 680px; }
+      .lab-panel { min-height: 820px; }
+      .workspace { grid-template-columns: 190px 1fr; }
+      .workspace.palette-collapsed { grid-template-columns: 42px 1fr; }
+      .workspace.inspector-collapsed { grid-template-columns: 190px 1fr; }
+      .inspector { grid-column: 1 / -1; min-height: 210px; }
+      .workspace.inspector-collapsed .inspector { min-height: 42px; }
+      .sample-body { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 720px) {
+      .app { padding: 8px; }
+      .lab-head { align-items: flex-start; flex-direction: column; }
+      .workspace,
+      .workspace.palette-collapsed,
+      .workspace.inspector-collapsed {
+        grid-template-columns: 1fr;
+      }
+      .palette.collapsed,
+      .inspector.collapsed { min-height: 42px; }
+      .sample-body { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main id="app" class="app">
+    <section class="chat-panel" aria-label="语音助手前端">
+      <button id="chatMini" class="chat-mini" title="展开对话界面" aria-label="展开对话界面">
+        <span class="logo" aria-hidden="true"></span>
+      </button>
+      <header class="assistant-head">
+        <div class="brand">
+          <div class="logo" aria-hidden="true"></div>
+          <div>
+            <h1>AI 语音助手</h1>
+            <p>左侧体验对话，右侧观察信息流</p>
+          </div>
+        </div>
+        <div id="micStatus" class="status-pill">
+          <span class="status-dot"></span>
+          <span>等待授权</span>
+        </div>
+        <button id="chatCollapse" class="chat-collapse-btn" title="收起对话界面" aria-label="收起对话界面">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+      </header>
+
+      <div id="chatScroll" class="chat-scroll">
+        <div class="msg-row ai">
+          <div class="avatar"><span class="mini-logo"></span></div>
+          <div class="bubble">欢迎进入语音交互实验。右侧节点现在按教材流程图展示：图标代表处理环节，名称在图标正下方，悬停可看输入输出。</div>
+        </div>
+        <div class="msg-row user">
+          <div class="bubble">语音识别和语音合成分别做了什么？</div>
+          <div class="avatar">我</div>
+        </div>
+        <div class="msg-row ai">
+          <div class="avatar"><span class="mini-logo"></span></div>
+          <div class="bubble">语音识别把声音信号转成文字；语音合成把回复文本转成可听声音。声学模型、韵律处理和语音库可以在对应节点里选择。</div>
+        </div>
+      </div>
+
+      <footer id="voiceStage" class="voice-stage">
+        <div class="heard">
+          <strong id="heardText">准备好了吗？</strong>
+          <span id="heardSub">建议通过本地 localhost 打开，麦克风权限更稳定</span>
+        </div>
+        <div class="wave-wrap" aria-hidden="true">
+          <div class="wave">
+            <span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span>
+            <span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span>
+            <span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span>
+            <span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span>
+          </div>
+        </div>
+        <div class="mic-row">
+          <button id="micBtn" class="icon-btn mic-btn" title="开始/停止语音输入" aria-label="开始或停止语音输入">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
+          </button>
+          <div class="text-entry">
+            <input id="textInput" type="text" placeholder="也可以输入文字进行测试" />
+            <button id="sendBtn" class="send-btn" title="发送文本" aria-label="发送文本">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+            </button>
+          </div>
+          <button id="stopSpeakBtn" class="icon-btn" title="结束对话并停止朗读" aria-label="结束对话并停止朗读">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+          </button>
+        </div>
+      </footer>
+    </section>
+
+    <section id="labPanel" class="lab-panel" aria-label="节点拖动与流程展示">
+      <header class="lab-head">
+        <div class="lab-title">
+          <h2>语音识别与语音合成节点实验台</h2>
+          <p id="effectBox">当前配置：清晰语音特征、开心、亲切教师。</p>
+        </div>
+        <div class="toolbar">
+          <button id="autoBtn" class="btn primary">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 3 1.9 5.8L20 10l-4.4 4.1 1.2 6.1L12 17l-4.8 3.2 1.2-6.1L4 10l6.1-1.2Z"/></svg>
+            自动搭建推荐流程
+          </button>
+          <button id="runBtn" class="btn good">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 3v18l15-9Z"/></svg>
+            开始流动
+          </button>
+          <button id="clearBtn" class="btn">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 16H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+            清空连线
+          </button>
+          <button id="headToggle" class="btn icon-only collapse-tab" title="收起标题和模型说明" aria-label="收起标题和模型说明">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="workspace" class="workspace">
+        <aside id="palettePanel" class="palette">
+          <div class="collapse-head">
+            <span class="collapse-title">节点信息简介</span>
+            <button id="paletteToggle" class="collapse-toggle" title="收起/展开节点信息简介" aria-label="收起或展开节点信息简介">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+          </div>
+          <div id="paletteList" class="palette-list"></div>
+        </aside>
+
+        <div id="stage" class="stage-wrap">
+          <div id="stageZoom" class="stage-zoom">缩放 100% · Ctrl + 鼠标滚轮</div>
+          <div id="stageCanvas" class="stage-canvas">
+            <div class="lane-band asr"></div>
+            <div class="lane-band dialog"></div>
+            <div class="lane-band tts"></div>
+            <div class="lane-label asr">ASR 语音识别链路</div>
+            <div class="lane-label dialog">对话理解与回复</div>
+            <div class="lane-label tts">TTS 语音合成链路</div>
+            <div id="emptyHint" class="empty-hint"><strong>从左侧拖入节点开始搭建</strong>节点顺序已被打乱。请把教材流程节点拖到画布中，再从节点右侧圆点连到下一个节点左侧圆点。</div>
+            <svg id="flowSvg" class="flow-svg"></svg>
+            <div id="packet" class="packet">数据包</div>
+            <div id="tooltip" class="tooltip"></div>
+            <div id="modelPop" class="model-pop"></div>
+            <div id="logPop" class="log-pop"></div>
+          </div>
+        </div>
+
+        <aside id="inspectorPanel" class="inspector">
+          <div class="collapse-head">
+            <span class="collapse-title">观察面板</span>
+            <button id="inspectorToggle" class="collapse-toggle" title="收起/展开观察面板" aria-label="收起或展开观察面板">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+          <div class="inspector-body">
+            <div class="card">
+              <h3>当前节点配置</h3>
+              <div id="configSummary" class="card-body effect-box"></div>
+            </div>
+            <div class="card">
+              <h3>信息变化日志</h3>
+              <div id="flowLog" class="card-body log"></div>
+            </div>
+            <div class="card">
+              <h3>DeepSeek 对话模型</h3>
+              <div class="card-body">
+                <div id="apiStatus" class="notice">正在检测后端代理；未连接时使用本地规则回复。</div>
+              </div>
+            </div>
+            <div class="card">
+              <h3>教学说明</h3>
+              <div class="card-body">
+                <div class="notice">模型选择已放入相应节点：特征提取、韵律处理、语音库。点击某次流程日志后，所有节点下方会显示该次输入、输出、配置和耗时。</div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <section id="samplePanel" class="sample-panel collapsed" aria-label="测试数据">
+        <div class="sample-head">
+          <h3>测试数据</h3>
+          <button id="sampleToggle" class="collapse-toggle sample-toggle" title="展开/收起测试数据" aria-label="展开或收起测试数据">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+        <div id="sampleBody" class="sample-body"></div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const icons = {
+      mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>',
+      vad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 12h3l2-7 4 14 2-7h5"/><path d="M3 5h4"/><path d="M3 19h4"/></svg>',
+      pre: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/></svg>',
+      feat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 3v18h18"/><path d="M7 16v-5"/><path d="M11 16V7"/><path d="M15 16v-8"/><path d="M19 16v-3"/></svg>',
+      am: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3a4 4 0 0 1 4 4v1h1a4 4 0 0 1 0 8h-1v1a4 4 0 0 1-8 0v-1H7a4 4 0 0 1 0-8h1V7a4 4 0 0 1 4-4Z"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>',
+      lm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15Z"/><path d="M8 7h8"/><path d="M8 11h6"/></svg>',
+      nlu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>',
+      dm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v4"/><path d="M12 17v4"/><path d="M5 12h4"/><path d="M15 12h4"/><circle cx="12" cy="12" r="3"/><path d="m5 5 3 3"/><path d="m16 16 3 3"/></svg>',
+      nlg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 20h16"/><path d="M6 4h8l4 4v10H6Z"/><path d="M14 4v4h4"/><path d="M9 12h6"/><path d="M9 15h4"/></svg>',
+      text: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 5h16"/><path d="M7 5v14"/><path d="M17 5v14"/><path d="M9 19h6"/></svg>',
+      lang: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="M22 22l-5-10-5 10"/><path d="M14 18h8"/></svg>',
+      prosody: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 14c2-6 4 6 6 0s4-6 6 0 4 0 4 0"/><path d="M4 6h16"/><path d="M4 20h16"/></svg>',
+      voice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 9v6"/><path d="M10 6v12"/><path d="M14 4v16"/><path d="M18 8v8"/></svg>',
+      unit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="5" width="6" height="6" rx="1"/><rect x="15" y="5" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/><path d="M9 8h6"/><path d="m12 11 0 4"/></svg>',
+      speaker: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 9v6h4l5 4V5L8 9Z"/><path d="M16 8a5 5 0 0 1 0 8"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>',
+      chevron: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>'
+    };
+
+    const nodeDefs = [
+      { id: "mic", lane: "ASR", type: "asr", title: "声音输入", desc: "麦克风采集人的语音信号。", input: "空气中的声波", output: "数字音频流", x: 240, y: 82 },
+      { id: "vad", lane: "ASR", type: "asr", title: "端点检测/VAD", desc: "判断用户是否正在说话，过滤静音片段。", input: "连续音频流", output: "有效语音片段", x: 460, y: 82 },
+      { id: "pre", lane: "ASR", type: "asr", title: "信号预处理", desc: "降噪、回声消除，削弱不利于识别的声音。", input: "含噪音频", output: "较干净的音频", x: 680, y: 82 },
+      { id: "feat", lane: "ASR", type: "asr", title: "特征提取", desc: "提取音调、能量、节奏和频谱特征。", input: "音频波形", output: "声学特征向量", x: 900, y: 82, configKey: "feature" },
+      { id: "am", lane: "ASR", type: "asr", title: "声学模型", desc: "把声音特征匹配为音素、拼音或候选音节。", input: "声学特征", output: "候选发音序列", x: 1120, y: 82 },
+      { id: "lm", lane: "ASR", type: "asr", title: "语言模型", desc: "根据上下文判断最可能的文字序列。", input: "候选发音", output: "转写文本", x: 1340, y: 82 },
+      { id: "nlu", lane: "对话", type: "dialog", title: "自然语言理解", desc: "提取用户意图、关键词和上下文。", input: "用户文本", output: "意图与槽位", x: 560, y: 352 },
+      { id: "dm", lane: "对话", type: "dialog", title: "对话管理", desc: "决定下一步行动，组织答复策略。", input: "意图与历史", output: "回复计划", x: 820, y: 352 },
+      { id: "nlg", lane: "对话", type: "dialog", title: "自然语言生成", desc: "生成适合用户问题的文字回答。", input: "回复计划", output: "回复文本", x: 1080, y: 352 },
+      { id: "text", lane: "TTS", type: "tts", title: "文本输入", desc: "待朗读的回复文本进入合成系统。", input: "回复文本", output: "待处理文本", x: 240, y: 622 },
+      { id: "lang", lane: "TTS", type: "tts", title: "语言处理", desc: "分词、读音标注，结合词典规则处理多音字。", input: "待处理文本", output: "读音与词序列", x: 460, y: 622 },
+      { id: "prosody", lane: "TTS", type: "tts", title: "韵律处理", desc: "安排重音、语速、停顿和语气。", input: "读音序列", output: "带韵律标注文本", x: 680, y: 622, configKey: "prosody" },
+      { id: "voice", lane: "TTS", type: "tts", title: "语音库", desc: "提供不同年龄、性别和风格的声音单元。", input: "音色需求", output: "候选声音单元", x: 900, y: 622, configKey: "library" },
+      { id: "unit", lane: "TTS", type: "tts", title: "单元拼接", desc: "把基本声音单元排列组合并平滑连接。", input: "韵律标注 + 音库单元", output: "合成音频", x: 1120, y: 622 },
+      { id: "speaker", lane: "TTS", type: "tts", title: "语音输出", desc: "播放最终合成的可听声音。", input: "合成音频", output: "扬声器声音", x: 1340, y: 622 }
+    ];
+
+    const configOptions = {
+      feature: {
+        title: "特征提取方法",
+        selected: "clean",
+        options: {
+          clean: { name: "清晰语音特征", desc: "强调音高、能量和音节边界。示例：安静环境下识别快，置信度高。" },
+          noise: { name: "抗噪频谱特征", desc: "强调滤波后的频谱轮廓。示例：教室有杂音时关键词更稳定。" },
+          rhythm: { name: "语速节奏特征", desc: "强调停顿、节奏和音节长度。示例：快语速或慢语速输入时更稳。" }
+        }
+      },
+      prosody: {
+        title: "韵律处理",
+        selected: "happy",
+        options: {
+          happy: { name: "开心", desc: "音调偏高、语速稍快，波形更跳跃。示例：鼓励学生继续尝试。" },
+          sad: { name: "悲伤", desc: "音调偏低、语速较慢、停顿更多。示例：表达遗憾或失败反馈。" },
+          slow: { name: "慢速", desc: "明显放慢语速并拉开停顿。示例：讲解概念和流程步骤。" },
+          strict: { name: "严厉", desc: "重音更明显，语气更坚定。示例：课堂提醒或纠错提示。" }
+        }
+      },
+      library: {
+        title: "合成语音库",
+        selected: "teacher",
+        options: {
+          teacher: { name: "亲切教师", desc: "温和、清晰、讲解感强。示例：适合课堂引导和知识说明。" },
+          youth: { name: "活泼青年", desc: "音调更亮、语速稍快，互动感强。示例：适合智能助手对话。" },
+          serious: { name: "严肃提醒", desc: "音调较低、语气坚定。示例：适合规则提醒和错误反馈。" }
+        }
+      }
+    };
+
+    const samples = [
+      {
+        title: "语音识别测试",
+        type: "ASR",
+        mode: "asr",
+        audio: "samples/asr_test_clean_voice.wav",
+        text: "人工智能正在帮助我们理解声音，语音识别会把这句话转换成文字。",
+        recognizedText: "人工智能正在帮助我们理解声音，语音识别会把这句话转换成文字。"
+      },
+      {
+        title: "文字转语音测试",
+        type: "TTS",
+        mode: "tts",
+        text: "同一句文字，换个语气和音色，听起来就很不一样。"
+      },
+      {
+        title: "完整链路测试",
+        type: "完整",
+        mode: "full",
+        audio: "samples/full_chain_question_voice.wav",
+        text: "请解释一下语音合成是什么，它怎样把文字变成自然清晰的声音？"
+      }
+    ];
+
+    const recommendedEdges = [
+      ["mic", "vad"], ["vad", "pre"], ["pre", "feat"], ["feat", "am"], ["am", "lm"],
+      ["lm", "nlu"], ["nlu", "dm"], ["dm", "nlg"], ["nlg", "text"],
+      ["text", "lang"], ["lang", "prosody"], ["prosody", "voice"], ["voice", "unit"], ["unit", "speaker"]
+    ];
+
+    const flowSequences = {
+      asr: ["mic", "vad", "pre", "feat", "am", "lm"],
+      tts: ["text", "lang", "prosody", "voice", "unit", "speaker"],
+      full: ["mic", "vad", "pre", "feat", "am", "lm", "nlu", "dm", "nlg", "text", "lang", "prosody", "voice", "unit", "speaker"]
+    };
+
+    const state = {
+      edges: [],
+      draggingNode: null,
+      connecting: null,
+      recognition: null,
+      listening: false,
+      lastText: "语音识别和语音合成分别做了什么？",
+      voices: [],
+      activeConfigNode: null,
+      activeLog: null,
+      nodeData: {},
+      flowSnapshots: [],
+      micStream: null,
+      keepListening: false,
+      recognitionActive: false,
+      ignoreRecognition: false,
+      restartingRecognition: false,
+      silenceTimer: null,
+      recognitionWatchdog: null,
+      lastRecognitionAt: 0,
+      pendingTranscript: "",
+      isProcessingVoice: false,
+      selectedSample: null,
+      preLogPositions: null,
+      zoom: 1,
+      api: {
+        baseUrl: "",
+        apiKey: "",
+        model: "deepseek-v4-flash",
+        backendAvailable: false,
+        source: "local",
+        ttsProvider: "browser",
+        ttsConfigured: false,
+        ttsModel: ""
+      }
+    };
+
+    const app = document.getElementById("app");
+    const labPanel = document.getElementById("labPanel");
+    const workspace = document.getElementById("workspace");
+    const palettePanel = document.getElementById("palettePanel");
+    const inspectorPanel = document.getElementById("inspectorPanel");
+    const stage = document.getElementById("stage");
+    const stageCanvas = document.getElementById("stageCanvas");
+    const svg = document.getElementById("flowSvg");
+    const tooltip = document.getElementById("tooltip");
+    const modelPop = document.getElementById("modelPop");
+    const logPop = document.getElementById("logPop");
+    const packet = document.getElementById("packet");
+    const logBox = document.getElementById("flowLog");
+    const chatScroll = document.getElementById("chatScroll");
+    const voiceStage = document.getElementById("voiceStage");
+    const heardText = document.getElementById("heardText");
+    const heardSub = document.getElementById("heardSub");
+    const micStatus = document.getElementById("micStatus");
+    const stageZoom = document.getElementById("stageZoom");
+
+    function setup() {
+      renderPalette();
+      renderNodes();
+      renderSamples();
+      loadApiConfig();
+      bindControls();
+      updateConfig();
+      updateCanvasState();
+      initSpeech();
+      explainMicContext();
+      window.addEventListener("resize", drawEdges);
+      stage.addEventListener("wheel", handleStageWheel, { passive: false });
+      setTimeout(drawEdges, 80);
+    }
+
+    function renderPalette() {
+      const list = document.getElementById("paletteList");
+      list.innerHTML = "";
+      const shuffled = ["prosody", "mic", "lm", "voice", "pre", "nlg", "feat", "speaker", "vad", "lang", "dm", "unit", "am", "text", "nlu"]
+        .map(id => getDef(id));
+      shuffled.forEach(def => {
+        const item = document.createElement("div");
+        item.className = "palette-node";
+        item.draggable = true;
+        item.dataset.id = def.id;
+        item.innerHTML = `
+          <div class="palette-node-top">
+            <div class="node-icon">${icons[def.id]}</div>
+            <div><strong>${def.title}</strong><small>${def.lane} · ${def.output}</small></div>
+          </div>
+          <div class="palette-info">${def.desc}<br>输入：${def.input}<br>输出：${def.output}<span class="resize-note">可滚动查看；拖动右下角可上下调整说明区高度。</span></div>
+        `;
+        item.addEventListener("dragstart", e => e.dataTransfer.setData("text/plain", def.id));
+        item.addEventListener("click", () => item.classList.toggle("open"));
+        list.appendChild(item);
+      });
+    }
+
+    function renderNodes() {
+      nodeDefs.forEach(def => {
+        const el = document.createElement("div");
+        el.className = `node ${def.type}`;
+        el.id = `node-${def.id}`;
+        el.dataset.id = def.id;
+        el.style.left = `${def.x}px`;
+        el.style.top = `${def.y}px`;
+        const configButton = def.configKey
+          ? `<button class="model-toggle" data-config="${def.configKey}" title="展开${configOptions[def.configKey].title}" aria-label="展开${configOptions[def.configKey].title}">${icons.chevron}</button>`
+          : "";
+        el.innerHTML = `
+          <span class="handle in" data-kind="in" title="输入端"></span>
+          <div class="node-visual">${icons[def.id]}${configButton}</div>
+          <div class="node-title">${def.title}</div>
+          <div class="node-data"></div>
+          <span class="handle out" data-kind="out" title="输出端"></span>
+        `;
+        stageCanvas.appendChild(el);
+        bindNode(el, def);
+      });
+
+      stage.addEventListener("dragover", e => e.preventDefault());
+      stage.addEventListener("drop", e => {
+        e.preventDefault();
+        const id = e.dataTransfer.getData("text/plain");
+        const el = document.getElementById(`node-${id}`);
+        if (!el) return;
+        const rect = stageCanvas.getBoundingClientRect();
+        el.classList.add("on-canvas");
+        moveNode(el, (e.clientX - rect.left) / state.zoom - 56, (e.clientY - rect.top) / state.zoom - 56);
+        updateCanvasState();
+      });
+    }
+
+    function renderSamples() {
+      const body = document.getElementById("sampleBody");
+      body.innerHTML = samples.map((sample, index) => `
+        <div class="sample-card ${state.selectedSample === index ? "selected" : ""}" role="button" tabindex="0" data-index="${index}" data-title="${escapeHtml(sample.title)}" aria-pressed="${state.selectedSample === index}">
+          <strong>${escapeHtml(sample.title)} · ${sample.type}</strong>
+          <span>${escapeHtml(sample.text)}</span>
+          <span class="sample-check" aria-hidden="true">${state.selectedSample === index ? "<span>√</span>" : ""}</span>
+          ${sample.audio ? `<audio controls src="${sample.audio}"></audio>` : ""}
+        </div>
+      `).join("");
+      body.querySelectorAll(".sample-card").forEach((card, index) => {
+        const choose = () => {
+          state.selectedSample = index;
+          if (samples[index].text) {
+            document.getElementById("textInput").value = samples[index].text.split("。")[0];
+            state.lastText = samples[index].text;
+          }
+          renderSamples();
+          addEventLog("测试数据已选择", `${samples[index].title}：${samples[index].text}`);
+        };
+        card.addEventListener("click", event => {
+          if (event.target.closest("audio")) return;
+          choose();
+        });
+        card.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            choose();
+          }
+        });
+      });
+    }
+
+    function bindNode(el, def) {
+      el.addEventListener("mousedown", e => {
+        if (e.target.closest("button") || e.target.classList.contains("handle")) return;
+        const rect = el.getBoundingClientRect();
+        state.draggingNode = {
+          el,
+          dx: e.clientX - rect.left,
+          dy: e.clientY - rect.top
+        };
+        el.style.cursor = "grabbing";
+      });
+
+      el.querySelector(".node-visual").addEventListener("mouseenter", () => showTooltip(el, def));
+      el.querySelector(".node-visual").addEventListener("mousemove", () => showTooltip(el, def));
+      el.querySelector(".node-visual").addEventListener("mouseleave", hideTooltip);
+
+      const modelButton = el.querySelector(".model-toggle");
+      if (modelButton) {
+        modelButton.addEventListener("click", e => {
+          e.stopPropagation();
+          toggleModelPop(el, def);
+        });
+      }
+
+      el.querySelector(".handle.out").addEventListener("mousedown", e => {
+        e.stopPropagation();
+        state.connecting = { from: def.id };
+        drawEdges(e);
+      });
+
+      el.querySelector(".handle.in").addEventListener("mouseup", e => {
+        e.stopPropagation();
+        if (state.connecting && state.connecting.from !== def.id) addEdge(state.connecting.from, def.id);
+        state.connecting = null;
+        drawEdges();
+      });
+    }
+
+    document.addEventListener("mousemove", e => {
+      if (state.draggingNode) {
+        const rect = stageCanvas.getBoundingClientRect();
+        moveNode(state.draggingNode.el, (e.clientX - rect.left) / state.zoom - state.draggingNode.dx, (e.clientY - rect.top) / state.zoom - state.draggingNode.dy);
+      }
+      if (state.connecting) drawEdges(e);
+    });
+
+    document.addEventListener("mouseup", () => {
+      if (state.draggingNode) {
+        state.draggingNode.el.style.cursor = "grab";
+        state.draggingNode = null;
+      }
+      state.connecting = null;
+      drawEdges();
+    });
+
+    document.addEventListener("click", e => {
+      if (!e.target.closest(".model-pop") && !e.target.closest(".model-toggle")) hideModelPop();
+    });
+
+    function bindControls() {
+      document.getElementById("autoBtn").addEventListener("click", autoBuild);
+      document.getElementById("clearBtn").addEventListener("click", clearEdges);
+      document.getElementById("runBtn").addEventListener("click", runSelectedSample);
+      document.getElementById("sendBtn").addEventListener("click", submitText);
+      document.getElementById("textInput").addEventListener("keydown", e => {
+        if (e.key === "Enter") submitText();
+      });
+      document.getElementById("micBtn").addEventListener("click", toggleMic);
+      document.getElementById("stopSpeakBtn").addEventListener("click", stopConversation);
+      document.getElementById("headToggle").addEventListener("click", toggleHead);
+      document.getElementById("paletteToggle").addEventListener("click", () => togglePanel("palette"));
+      document.getElementById("inspectorToggle").addEventListener("click", () => togglePanel("inspector"));
+      document.getElementById("sampleToggle").addEventListener("click", () => document.getElementById("samplePanel").classList.toggle("collapsed"));
+      document.getElementById("chatCollapse").addEventListener("click", () => app.classList.add("chat-collapsed"));
+      document.getElementById("chatMini").addEventListener("click", () => app.classList.remove("chat-collapsed"));
+    }
+
+    function toggleHead() {
+      labPanel.classList.toggle("head-collapsed");
+      const btn = document.getElementById("headToggle");
+      btn.title = labPanel.classList.contains("head-collapsed") ? "展开标题和模型说明" : "收起标题和模型说明";
+      setTimeout(drawEdges, 220);
+    }
+
+    function togglePanel(kind) {
+      const panel = kind === "palette" ? palettePanel : inspectorPanel;
+      panel.classList.toggle("collapsed");
+      workspace.classList.toggle(`${kind}-collapsed`, panel.classList.contains("collapsed"));
+      setTimeout(drawEdges, 220);
+    }
+
+    function moveNode(el, x, y) {
+      const maxX = Math.max(0, stageCanvas.clientWidth - el.offsetWidth - 10);
+      const maxY = Math.max(0, stageCanvas.clientHeight - el.offsetHeight - 10);
+      el.style.left = `${Math.max(10, Math.min(maxX, x))}px`;
+      el.style.top = `${Math.max(16, Math.min(maxY, y))}px`;
+      drawEdges();
+    }
+
+    function addEdge(from, to) {
+      if (!isNodeVisible(from) || !isNodeVisible(to)) return;
+      const key = `${from}->${to}`;
+      if (!state.edges.some(edge => `${edge.from}->${edge.to}` === key)) {
+        state.edges.push({ from, to });
+        addEventLog("连接完成", `${getDef(from).title} -> ${getDef(to).title}`);
+      }
+      drawEdges();
+    }
+
+    function clearEdges() {
+      state.edges = [];
+      state.activeLog = null;
+      hideAllNodeData(true);
+      addEventLog("清空连线", "可以重新从节点右侧圆点拖线连接。");
+      drawEdges();
+    }
+
+    function autoBuild() {
+      state.edges = recommendedEdges.map(([from, to]) => ({ from, to }));
+      nodeDefs.forEach(def => {
+        const el = document.getElementById(`node-${def.id}`);
+        if (el) {
+          el.classList.add("on-canvas");
+          moveNode(el, def.x, def.y);
+        }
+      });
+      updateCanvasState();
+      addEventLog("推荐流程已搭建", "节点已按教材链路排列，可收起左右面板获得更大观察空间。");
+      drawEdges();
+      centerStageViewport();
+    }
+
+    function updateCanvasState() {
+      const hasNodes = nodeDefs.some(def => isNodeVisible(def.id));
+      stageCanvas.classList.toggle("has-nodes", hasNodes);
+    }
+
+    function isNodeVisible(id) {
+      const el = document.getElementById(`node-${id}`);
+      return !!el && el.classList.contains("on-canvas");
+    }
+
+    function drawEdges(mouseEvent) {
+      svg.innerHTML = "";
+      const canvasRect = stageCanvas.getBoundingClientRect();
+      state.edges.forEach((edge, index) => {
+        if (!isNodeVisible(edge.from) || !isNodeVisible(edge.to)) return;
+        const p1 = handlePoint(edge.from, "out");
+        const p2 = handlePoint(edge.to, "in");
+        if (!p1 || !p2) return;
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", curvePath(p1, p2));
+        path.setAttribute("class", "edge");
+        path.dataset.index = index;
+        svg.appendChild(path);
+      });
+
+      if (state.connecting) {
+        const p1 = handlePoint(state.connecting.from, "out");
+        if (p1 && mouseEvent) {
+          const p2 = { x: (mouseEvent.clientX - canvasRect.left) / state.zoom, y: (mouseEvent.clientY - canvasRect.top) / state.zoom };
+          const ghost = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          ghost.setAttribute("d", curvePath(p1, p2));
+          ghost.setAttribute("class", "edge ghost active");
+          svg.appendChild(ghost);
+        }
+      }
+    }
+
+    function handlePoint(id, kind) {
+      const node = document.getElementById(`node-${id}`);
+      if (!node || !node.classList.contains("on-canvas")) return null;
+      const handle = node.querySelector(`.handle.${kind}`);
+      const s = stageCanvas.getBoundingClientRect();
+      const h = handle.getBoundingClientRect();
+      return { x: (h.left - s.left + h.width / 2) / state.zoom, y: (h.top - s.top + h.height / 2) / state.zoom };
+    }
+
+    function curvePath(a, b) {
+      const dx = Math.max(70, Math.abs(b.x - a.x) * .45);
+      return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`;
+    }
+
+    function showTooltip(el, def) {
+      if (state.nodeData[def.id] && !state.activeLog) showNodeData(def.id, state.nodeData[def.id], false);
+      const rect = el.getBoundingClientRect();
+      const canvasRect = stageCanvas.getBoundingClientRect();
+      tooltip.innerHTML = `
+        <h4>${def.title}</h4>
+        <p>${def.desc}</p>
+        <div class="io">
+          <div><b>输入</b>${def.input}</div>
+          <div><b>输出</b>${def.output}</div>
+        </div>
+      `;
+      tooltip.classList.add("show");
+      const left = Math.min(stageCanvas.clientWidth - 300, Math.max(10, rect.left - canvasRect.left - 84));
+      const top = Math.min(stageCanvas.clientHeight - 150, Math.max(10, rect.top - canvasRect.top + rect.height + 8));
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${top}px`;
+    }
+
+    function hideTooltip() {
+      tooltip.classList.remove("show");
+      if (!state.activeLog) hideAllNodeData(false);
+    }
+
+    function toggleModelPop(el, def) {
+      if (state.activeConfigNode === def.id && modelPop.classList.contains("show")) {
+        modelPop.classList.toggle("expanded");
+        return;
+      }
+      state.activeConfigNode = def.id;
+      const group = configOptions[def.configKey];
+      const rect = el.getBoundingClientRect();
+      const canvasRect = stageCanvas.getBoundingClientRect();
+      modelPop.className = "model-pop show expanded";
+      modelPop.innerHTML = `
+        <h4>${group.title}</h4>
+        <p>再次点击节点下方箭头可收起/展开说明和演示实例。</p>
+        <div class="model-options">
+          ${Object.entries(group.options).map(([value, option]) => `
+            <label class="model-option">
+              <input type="radio" name="${def.configKey}" value="${value}" ${group.selected === value ? "checked" : ""}>
+              <span class="model-copy"><strong>${option.name}</strong><span class="model-desc">${option.desc}</span></span>
+            </label>
+          `).join("")}
+        </div>
+      `;
+      modelPop.querySelectorAll("input").forEach(input => {
+        input.addEventListener("change", () => {
+          group.selected = input.value;
+          updateConfig();
+          addEventLog(`${group.title}已选择`, `${group.options[input.value].name}：${group.options[input.value].desc}`);
+        });
+      });
+      modelPop.style.left = `${Math.min(stageCanvas.clientWidth - 300, Math.max(10, rect.left - canvasRect.left - 80))}px`;
+      modelPop.style.top = `${Math.min(stageCanvas.clientHeight - 230, Math.max(10, rect.top - canvasRect.top + rect.height + 6))}px`;
+    }
+
+    function hideModelPop() {
+      modelPop.classList.remove("show");
+      state.activeConfigNode = null;
+    }
+
+    function showLogPop(logData) {
+      if (logData.snapshot) {
+        if (state.activeLog === logData.snapshot) {
+          hideLogPop();
+          return;
+        }
+        state.activeLog = logData.snapshot;
+        showSnapshotOnNodes(logData.snapshot);
+        centerStageViewport(true);
+        return;
+      }
+      const node = document.getElementById(`node-${logData.nodeId || "dm"}`) || document.getElementById("node-dm");
+      const rect = node.getBoundingClientRect();
+      const canvasRect = stageCanvas.getBoundingClientRect();
+      logPop.innerHTML = `
+        <h4>${escapeHtml(logData.title)}</h4>
+        <p>${escapeHtml(logData.text)}</p>
+        <div class="io">
+          <div><b>输入</b>${escapeHtml(logData.input || "当前流程上下文")}</div>
+          <div><b>输出</b>${escapeHtml(logData.output || "节点处理结果")}</div>
+        </div>
+        <p>配置：${escapeHtml(configText())}</p>
+        <p>耗时：${logData.cost || Math.floor(120 + Math.random() * 430)} ms</p>
+      `;
+      logPop.classList.add("show");
+      logPop.style.left = `${Math.min(stageCanvas.clientWidth - 300, Math.max(10, rect.left - canvasRect.left - 80))}px`;
+      logPop.style.top = `${Math.min(stageCanvas.clientHeight - 230, Math.max(10, rect.top - canvasRect.top + rect.height + 12))}px`;
+      stage.scrollTo({ left: Math.max(0, rect.left - canvasRect.left - 220), top: Math.max(0, rect.top - canvasRect.top - 120), behavior: "smooth" });
+    }
+
+    function hideLogPop() {
+      logPop.classList.remove("show");
+      if (state.activeLog) {
+        state.activeLog = null;
+        hideAllNodeData(true);
+        applyLogLayout(false);
+      }
+    }
+
+    function showNodeData(id, data, sticky = true) {
+      const node = document.getElementById(`node-${id}`);
+      if (!node || !node.classList.contains("on-canvas")) return;
+      const box = node.querySelector(".node-data");
+      if (!box) return;
+      box.innerHTML = `
+        <h4>${escapeHtml(data.title || getDef(id).title)}</h4>
+        <div class="node-data-flow">
+          <div class="node-data-cell">${escapeHtml(shortText(data.input || getDef(id).input, 48))}</div>
+          <div class="node-data-arrow">→</div>
+          <div class="node-data-cell">${escapeHtml(shortText(data.output || data.text || getDef(id).output, 48))}</div>
+        </div>
+        <div class="node-data-detail">
+          <div><b>完整输入</b><pre>${escapeHtml(formatNodeValue(data.input || getDef(id).input))}</pre></div>
+          <div><b>完整输出</b><pre>${escapeHtml(formatNodeValue(data.output || data.text || getDef(id).output))}</pre></div>
+          ${data.detail ? `<div><b>处理细节</b><pre>${escapeHtml(formatNodeValue(data.detail))}</pre></div>` : ""}
+          ${data.audioUrl ? `<div><b>音频结果</b><audio controls src="${escapeHtml(data.audioUrl)}"></audio><a href="${escapeHtml(data.audioUrl)}" target="_blank" rel="noreferrer">打开音频文件</a></div>` : ""}
+        </div>
+        <small>${escapeHtml(data.note || `配置：${configText()}；耗时：${data.cost || "-"} ms`)}</small>
+      `;
+      box.classList.add("show");
+      if (sticky) node.dataset.dataSticky = "1";
+    }
+
+    function hideNodeData(id, includeSticky = false) {
+      const node = document.getElementById(`node-${id}`);
+      if (!node) return;
+      if (!includeSticky && node.dataset.dataSticky === "1") return;
+      const box = node.querySelector(".node-data");
+      if (box) box.classList.remove("show");
+      delete node.dataset.dataSticky;
+    }
+
+    function hideAllNodeData(includeSticky = true) {
+      nodeDefs.forEach(def => hideNodeData(def.id, includeSticky));
+    }
+
+    function showSnapshotOnNodes(snapshot) {
+      hideAllNodeData(true);
+      applyLogLayout(true);
+      Object.entries(snapshot.nodes || {}).forEach(([id, data]) => {
+        showNodeData(id, data, true);
+      });
+    }
+
+    function applyLogLayout(enabled) {
+      stageCanvas.classList.toggle("log-layout", enabled);
+      if (enabled) {
+        if (!state.preLogPositions) {
+          state.preLogPositions = {};
+          nodeDefs.forEach(def => {
+            const el = document.getElementById(`node-${def.id}`);
+            if (el && el.classList.contains("on-canvas")) {
+              state.preLogPositions[def.id] = [parseFloat(el.style.left) || def.x, parseFloat(el.style.top) || def.y];
+            }
+          });
+        }
+        const positions = {
+          mic: [150, 80], vad: [610, 80], pre: [1070, 80], feat: [1530, 80], am: [1990, 80], lm: [2450, 80],
+          nlu: [750, 690], dm: [1280, 690], nlg: [1810, 690],
+          text: [150, 1280], lang: [610, 1280], prosody: [1070, 1280], voice: [1530, 1280], unit: [1990, 1280], speaker: [2450, 1280]
+        };
+        Object.entries(positions).forEach(([id, [x, y]]) => {
+          const el = document.getElementById(`node-${id}`);
+          if (el && el.classList.contains("on-canvas")) moveNode(el, x, y);
+        });
+        setZoom(Math.min(state.zoom, .82));
+        centerStageViewport(true);
+      } else if (state.preLogPositions) {
+        Object.entries(state.preLogPositions).forEach(([id, [x, y]]) => {
+          const el = document.getElementById(`node-${id}`);
+          if (el && el.classList.contains("on-canvas")) moveNode(el, x, y);
+        });
+        state.preLogPositions = null;
+        centerStageViewport();
+      }
+      setTimeout(drawEdges, 80);
+    }
+
+    function centerStageViewport(includeVertical = false) {
+      requestAnimationFrame(() => {
+        const bounds = visibleNodeBounds();
+        const scale = state.zoom || 1;
+        if (bounds) {
+          const targetLeft = ((bounds.left + bounds.right) / 2) * scale - stage.clientWidth / 2;
+          stage.scrollLeft = Math.max(0, targetLeft);
+          if (includeVertical) {
+            const targetTop = ((bounds.top + bounds.bottom) / 2) * scale - stage.clientHeight / 2;
+            stage.scrollTop = Math.max(0, targetTop);
+          }
+          return;
+        }
+        stage.scrollLeft = Math.max(0, (stage.scrollWidth - stage.clientWidth) / 2);
+        if (includeVertical) stage.scrollTop = Math.max(0, (stage.scrollHeight - stage.clientHeight) / 2);
+      });
+    }
+
+    function visibleNodeBounds() {
+      const visible = nodeDefs
+        .map(def => document.getElementById(`node-${def.id}`))
+        .filter(el => el && el.classList.contains("on-canvas"));
+      if (!visible.length) return null;
+      return visible.reduce((bounds, el) => {
+        const left = parseFloat(el.style.left) || 0;
+        const top = parseFloat(el.style.top) || 0;
+        const right = left + el.offsetWidth;
+        const bottom = top + el.offsetHeight + (stageCanvas.classList.contains("log-layout") ? 160 : 0);
+        return {
+          left: Math.min(bounds.left, left),
+          top: Math.min(bounds.top, top),
+          right: Math.max(bounds.right, right),
+          bottom: Math.max(bounds.bottom, bottom)
+        };
+      }, { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
+    }
+
+    function handleStageWheel(e) {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.08 : 0.08;
+      setZoom(state.zoom + delta);
+    }
+
+    function setZoom(value) {
+      state.zoom = Math.max(.55, Math.min(1.45, value));
+      stageCanvas.style.transform = `scale(${state.zoom})`;
+      stageCanvas.style.width = `${100 / state.zoom}%`;
+      stageCanvas.style.height = `${100 / state.zoom}%`;
+      stageZoom.textContent = `缩放 ${Math.round(state.zoom * 100)}% · Ctrl + 鼠标滚轮`;
+      drawEdges();
+    }
+
+    function updateConfig() {
+      const text = configText();
+      document.getElementById("effectBox").textContent = `当前配置：${text}。`;
+      document.getElementById("configSummary").textContent = `${text}。配置会影响“特征提取”“韵律处理”“语音库”节点的数据变化。`;
+    }
+
+    function configText() {
+      return `${selectedOption("feature").name}、${selectedOption("prosody").name}、${selectedOption("library").name}`;
+    }
+
+    function selectedOption(key) {
+      const group = configOptions[key];
+      return group.options[group.selected];
+    }
+
+    function currentTtsProfile() {
+      const prosody = configOptions.prosody.selected;
+      const library = configOptions.library.selected;
+      const prosodyMap = {
+        happy: { rate: 1.22, pitchDelta: .28, label: "开心：语速更快、音调明显上扬" },
+        sad: { rate: .72, pitchDelta: -.28, label: "悲伤：语速更慢、音调明显下沉" },
+        slow: { rate: .58, pitchDelta: -.06, label: "慢速：语速大幅降低、停顿感更强" },
+        strict: { rate: .92, pitchDelta: -.22, label: "严厉：速度稳定、音调偏低、重音更硬" }
+      };
+      const libraryMap = {
+        teacher: { basePitch: 1.04, voiceIndex: 0, voiceHint: /xiaoxiao|huihui|female|zh-cn|chinese|中文|普通话/i, label: "亲切教师：温和清晰的讲解感" },
+        youth: { basePitch: 1.28, voiceIndex: 1, voiceHint: /xiaoyi|xiaobei|female|zh-cn|chinese|中文|普通话/i, label: "活泼青年：音色更亮、互动感更强" },
+        serious: { basePitch: .74, voiceIndex: -1, voiceHint: /yunxi|xiaogang|male|zh-cn|chinese|中文|普通话/i, label: "严肃提醒：音调更低、表达更坚定" }
+      };
+      const p = prosodyMap[prosody];
+      const l = libraryMap[library];
+      return {
+        rate: p.rate,
+        pitch: Math.max(.5, Math.min(2, l.basePitch + p.pitchDelta)),
+        prosodyLabel: p.label,
+        libraryLabel: l.label,
+        voiceHint: l.voiceHint,
+        voiceIndex: l.voiceIndex
+      };
+    }
+
+    function pickBrowserVoice(profile) {
+      const voices = state.voices.length ? state.voices : ("speechSynthesis" in window ? speechSynthesis.getVoices() : []);
+      const zhVoices = voices.filter(v => /zh|Chinese|中文|普通话/i.test(`${v.lang} ${v.name}`));
+      const matched = zhVoices.find(v => profile.voiceHint.test(`${v.name} ${v.lang}`));
+      if (matched) return matched;
+      if (zhVoices.length) {
+        const index = profile.voiceIndex < 0 ? zhVoices.length - 1 : Math.min(profile.voiceIndex, zhVoices.length - 1);
+        return zhVoices[index];
+      }
+      return voices[0] || null;
+    }
+
+    function shapeSpeechText(text) {
+      const prosody = configOptions.prosody.selected;
+      if (prosody === "slow") return text.replace(/([，。！？；])/g, "$1 ");
+      if (prosody === "sad") return text.replace(/。/g, "。 ").replace(/，/g, "， ");
+      if (prosody === "strict") return text.replace(/([。！？])/g, "$1 ");
+      return text;
+    }
+
+    function getActiveTestText() {
+      if (state.selectedSample !== null && samples[state.selectedSample]) {
+        return samples[state.selectedSample].text || state.lastText;
+      }
+      return state.lastText;
+    }
+
+    async function runSelectedSample() {
+      const sample = samples[state.selectedSample] || samples[0];
+      state.selectedSample = samples.indexOf(sample);
+      renderSamples();
+      const mode = sample.mode || "full";
+      const inputText = sample.recognizedText || sample.text || state.lastText;
+      document.getElementById("textInput").value = inputText;
+      state.lastText = inputText;
+
+      if (!ensureSequenceReady(flowSequences[mode] || flowSequences.full)) return;
+
+      if (mode === "asr") {
+        await runFlow(inputText, inputText, "ASR 测试数据", {
+          mode,
+          sequence: flowSequences.asr,
+          title: "语音识别测试",
+          finalSummary: `最终识别文本：${inputText}`,
+          sample
+        });
+        return;
+      }
+
+      if (mode === "tts") {
+        heardSub.textContent = "正在生成 TTS 测试音频，请稍候...";
+        const speechResult = await createSpeechResult(inputText);
+        const snapshot = await runFlow("", inputText, "TTS 测试数据", {
+          mode,
+          sequence: flowSequences.tts,
+          title: "文字转语音测试",
+          finalSummary: `最终合成音频：${speechResult?.audioUrl || speechResult?.detail || "浏览器朗读"}`,
+          speechResult,
+          sample
+        });
+        if (snapshot) await playSpeechResult(speechResult, inputText);
+        return;
+      }
+
+      let replySource = "本地规则";
+      let reply = "";
+      try {
+        reply = await callDeepSeek(inputText);
+        if (reply) replySource = state.api.model || "deepseek-v4-flash";
+      } catch (err) {
+        addEventLog("DeepSeek 调用失败", `${err.message}；已回退本地规则。`);
+      }
+      if (!reply) reply = makeReply(inputText);
+      heardSub.textContent = "正在生成完整链路的 TTS 音频，请稍候...";
+      const speechResult = await createSpeechResult(reply);
+      const snapshot = await runFlow(inputText, reply, replySource, {
+        mode,
+        sequence: flowSequences.full,
+        title: "完整链路测试",
+        finalSummary: `最终回答：${reply}`,
+        speechResult,
+        sample
+      });
+      if (snapshot) await playSpeechResult(speechResult, reply);
+    }
+
+    async function loadApiConfig() {
+      const backend = await fetchBackendConfig();
+      if (backend) {
+        state.api.backendAvailable = true;
+        state.api.source = "backend";
+        state.api.model = backend.model || state.api.model;
+        state.api.ttsProvider = backend.tts?.provider || "browser";
+        state.api.ttsConfigured = Boolean(backend.tts?.configured);
+        state.api.ttsModel = backend.tts?.model || "";
+        updateApiStatus();
+        return;
+      }
+      const envText = await fetchEnvText();
+      if (envText) {
+        const parsed = parseEnv(envText);
+        state.api.baseUrl = parsed.DEEPSEEK_BASE_URL || parsed.API_BASE_URL || state.api.baseUrl || "https://api.deepseek.com/v1";
+        state.api.apiKey = parsed.DEEPSEEK_API_KEY || parsed.API_KEY || "";
+        state.api.model = parsed.DEEPSEEK_MODEL || parsed.API_MODEL || "deepseek-v4-flash";
+        state.api.source = state.api.apiKey ? "browser-env" : "local";
+      }
+      updateApiStatus();
+    }
+
+    async function fetchBackendConfig() {
+      try {
+        const res = await fetch("api/config", { cache: "no-store" });
+        if (!res.ok) return null;
+        const data = await res.json();
+        return data && (data.configured || data.tts?.configured) ? data : null;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    async function fetchEnvText() {
+      for (const file of ["app.env", ".env"]) {
+        try {
+          const res = await fetch(file, { cache: "no-store" });
+          if (res.ok) return await res.text();
+        } catch (err) {}
+      }
+      return "";
+    }
+
+    function parseEnv(text) {
+      const result = {};
+      text.split(/\r?\n/).forEach(line => {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith("#")) return;
+        const index = trimmed.indexOf("=");
+        if (index === -1) return;
+        const key = trimmed.slice(0, index).trim();
+        const value = trimmed.slice(index + 1).trim().replace(/^['"]|['"]$/g, "");
+        result[key] = value;
+      });
+      return result;
+    }
+
+    function updateApiStatus() {
+      const status = document.getElementById("apiStatus");
+      if (!status) return;
+      if (state.api.backendAvailable) {
+        const ttsText = state.api.ttsConfigured
+          ? `云端 TTS：${state.api.ttsProvider}${state.api.ttsModel ? ` / ${state.api.ttsModel}` : ""}`
+          : "云端 TTS 未配置，使用浏览器朗读兜底";
+        status.textContent = `已连接后端代理，正在使用 ${state.api.model}。${ttsText}。API Key 不会出现在网页中。`;
+      } else if (state.api.apiKey) {
+        status.textContent = `已读取本地 app.env，尝试浏览器直连 ${state.api.model}；若跨域失败请使用 server.js 后端代理。`;
+      } else {
+        status.textContent = "未检测到后端代理或 app.env，当前使用本地规则回复。";
+      }
+    }
+
+    async function callDeepSeek(userText) {
+      if (state.api.backendAvailable) {
+        const res = await fetch("api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: userText,
+            config: {
+              feature: selectedOption("feature").name,
+              prosody: selectedOption("prosody").name,
+              library: selectedOption("library").name
+            }
+          })
+        });
+        if (!res.ok) throw new Error(`后端代理 ${res.status}`);
+        const data = await res.json();
+        if (data.model) state.api.model = data.model;
+        return data.reply?.trim() || null;
+      }
+      if (!state.api.apiKey || !state.api.baseUrl) return null;
+      const url = `${state.api.baseUrl.replace(/\/$/, "")}/chat/completions`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${state.api.apiKey}`
+        },
+        body: JSON.stringify({
+          model: state.api.model || "deepseek-v4-flash",
+          messages: [
+            { role: "system", content: `你是一个自然、准确、适合初中课堂演示的中文语音助手。正常回答用户问题；当用户询问语音识别、语音合成或节点流程时，用简洁教学语言解释。当前流程节点配置：特征提取=${selectedOption("feature").name}，韵律处理=${selectedOption("prosody").name}，语音库=${selectedOption("library").name}。` },
+            { role: "user", content: userText }
+          ],
+          temperature: 0.7
+        })
+      });
+      if (!res.ok) throw new Error(`DeepSeek API ${res.status}`);
+      const data = await res.json();
+      return data.choices?.[0]?.message?.content?.trim() || null;
+    }
+
+    function explainMicContext() {
+      if (location.protocol === "file:") {
+        micStatus.classList.add("fail");
+        micStatus.querySelector("span:last-child").textContent = "建议本地服务";
+        heardSub.textContent = "请用 localhost 打开页面，否则浏览器可能反复询问麦克风权限";
+        return;
+      }
+      if (!window.isSecureContext && location.protocol !== "file:") {
+        micStatus.classList.add("fail");
+        micStatus.querySelector("span:last-child").textContent = "非安全页面";
+        heardSub.textContent = "请用 localhost 或 HTTPS 打开，否则浏览器可能拒绝麦克风";
+      }
+    }
+
+    async function toggleMic() {
+      if (state.keepListening) {
+        stopConversation();
+        return;
+      }
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error("当前页面没有可用的 getUserMedia。请用 Chrome/Edge 通过 localhost 打开。");
+        }
+        if (!state.micStream) {
+          state.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        }
+        micStatus.classList.remove("fail");
+        micStatus.classList.add("ready");
+        micStatus.querySelector("span:last-child").textContent = "对话中";
+        state.keepListening = true;
+        startRecognition();
+      } catch (err) {
+        micStatus.classList.add("fail");
+        micStatus.querySelector("span:last-child").textContent = "授权失败";
+        heardText.textContent = "无法获取麦克风";
+        heardSub.textContent = "请用 http://localhost 打开页面，并确认浏览器地址栏权限不是禁用";
+        addEventLog("麦克风授权失败", err.message || "浏览器拒绝访问麦克风。");
+      }
+    }
+
+    function initSpeech() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SpeechRecognition) {
+        state.recognition = new SpeechRecognition();
+        state.recognition.lang = "zh-CN";
+        state.recognition.interimResults = true;
+        state.recognition.continuous = true;
+        state.recognition.onstart = () => {
+          state.recognitionActive = true;
+          state.listening = true;
+          state.lastRecognitionAt = Date.now();
+          armRecognitionWatchdog();
+        };
+        state.recognition.onresult = event => {
+          if (state.ignoreRecognition || state.isProcessingVoice) return;
+          state.lastRecognitionAt = Date.now();
+          armRecognitionWatchdog();
+          let finalText = state.pendingTranscript || "";
+          let interim = "";
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const txt = event.results[i][0].transcript;
+            if (event.results[i].isFinal) finalText += txt.trim();
+            else interim += txt;
+          }
+          const display = finalText || interim || "正在识别...";
+          heardText.textContent = display;
+          heardSub.textContent = "正在听，停止说话约 5 秒后自动处理";
+          if (finalText || interim) {
+            state.pendingTranscript = (finalText || interim).trim();
+            scheduleSilenceSubmit();
+          }
+        };
+        state.recognition.onerror = event => {
+          state.restartingRecognition = false;
+          clearTimeout(state.recognitionWatchdog);
+          if (event.error === "no-speech") {
+            heardSub.textContent = "暂未检测到语音，请继续说话或靠近麦克风";
+            armRecognitionWatchdog();
+            return;
+          }
+          if (event.error === "aborted") return;
+          heardSub.textContent = `识别异常：${event.error}`;
+          addEventLog("语音识别异常", event.error);
+        };
+        state.recognition.onend = () => {
+          state.recognitionActive = false;
+          clearTimeout(state.recognitionWatchdog);
+          if (state.keepListening && !state.restartingRecognition && !state.isProcessingVoice) {
+            state.restartingRecognition = true;
+            heardSub.textContent = "识别服务短暂停止，正在自动恢复监听";
+            setTimeout(() => {
+              state.restartingRecognition = false;
+              startRecognition(false);
+            }, 350);
+          } else {
+            stopRecognition(false);
+          }
+        };
+      } else {
+        heardSub.textContent = "当前浏览器不支持实时识别，可使用文本输入测试";
+      }
+
+      if ("speechSynthesis" in window) {
+        state.voices = speechSynthesis.getVoices();
+        speechSynthesis.onvoiceschanged = () => state.voices = speechSynthesis.getVoices();
+      }
+    }
+
+    function startRecognition(writeLog = true) {
+      if (!state.recognition) {
+        const sample = "请用语音合成回答我：机器怎样听懂人说话？";
+        heardText.textContent = sample;
+        heardSub.textContent = "浏览器不支持实时识别，已使用示例文本";
+        handleUserText(sample, "fallback");
+        return;
+      }
+      if (state.recognitionActive) {
+        state.listening = true;
+        document.getElementById("micBtn").classList.add("recording");
+        voiceStage.classList.add("listening");
+        return;
+      }
+      state.listening = true;
+      document.getElementById("micBtn").classList.add("recording");
+      voiceStage.classList.add("listening");
+      heardText.textContent = "我在听...";
+      heardSub.textContent = "保持麦克风会话，停止说话约 5 秒后自动提交";
+      if (writeLog) addEventLog("开始采集语音", "已保持麦克风会话，后续讲话无需重复授权。");
+      try {
+        state.recognition.start();
+        armRecognitionWatchdog();
+      } catch (err) {
+        stopRecognition(false);
+        state.restartingRecognition = false;
+        if (/already|started/i.test(err.message || "")) {
+          state.recognitionActive = true;
+          heardSub.textContent = "识别服务已在运行，请直接说话";
+        } else {
+          addEventLog("语音识别启动失败", err.message || "识别服务未启动。");
+        }
+      }
+    }
+
+    function stopRecognition(callStop = true) {
+      state.listening = false;
+      state.recognitionActive = false;
+      clearTimeout(state.recognitionWatchdog);
+      document.getElementById("micBtn").classList.remove("recording");
+      voiceStage.classList.remove("listening");
+      if (callStop && state.recognition) {
+        try { state.recognition.stop(); } catch (err) {}
+      }
+    }
+
+    function stopConversation() {
+      state.keepListening = false;
+      clearTimeout(state.silenceTimer);
+      state.pendingTranscript = "";
+      state.isProcessingVoice = false;
+      state.ignoreRecognition = false;
+      stopRecognition();
+      if (state.micStream) {
+        state.micStream.getTracks().forEach(track => track.stop());
+        state.micStream = null;
+      }
+      speechSynthesis.cancel();
+      clearTimeout(state.recognitionWatchdog);
+      micStatus.classList.remove("ready");
+      micStatus.querySelector("span:last-child").textContent = "已结束";
+      heardSub.textContent = "已结束对话；再次点击麦克风会重新开始会话";
+    }
+
+    function armRecognitionWatchdog() {
+      clearTimeout(state.recognitionWatchdog);
+      if (!state.keepListening || state.isProcessingVoice || !state.recognition) return;
+      state.recognitionWatchdog = setTimeout(() => {
+        const elapsed = Date.now() - (state.lastRecognitionAt || 0);
+        if (!state.keepListening || state.isProcessingVoice) return;
+        if (elapsed >= 8500 && !state.pendingTranscript) {
+          heardText.textContent = "麦克风已开启，但浏览器识别服务暂无文字返回";
+          heardSub.textContent = "请确认使用新版 Edge/Chrome、系统麦克风输入有声音；若仍无结果，可先用文本输入测试流程。";
+          addEventLog("语音识别无返回", "权限已通过，但 Web Speech 识别服务没有返回 onresult。");
+        }
+        armRecognitionWatchdog();
+      }, 9000);
+    }
+
+    function scheduleSilenceSubmit() {
+      clearTimeout(state.silenceTimer);
+      state.silenceTimer = setTimeout(() => {
+        const text = state.pendingTranscript.trim();
+        state.pendingTranscript = "";
+        if (text) processVoiceTurn(text);
+      }, 5000);
+    }
+
+    async function processVoiceTurn(text) {
+      if (state.isProcessingVoice) return;
+      state.isProcessingVoice = true;
+      state.ignoreRecognition = true;
+      clearTimeout(state.silenceTimer);
+      heardSub.textContent = "正在处理本轮对话；麦克风保持开启，朗读结束后继续听";
+      try {
+        await handleUserText(text, "voice");
+      } finally {
+        state.isProcessingVoice = false;
+        state.ignoreRecognition = false;
+        state.pendingTranscript = "";
+        if (state.keepListening) startRecognition(false);
+      }
+    }
+
+    function submitText() {
+      const input = document.getElementById("textInput");
+      const value = input.value.trim();
+      if (!value) return;
+      input.value = "";
+      handleUserText(value, "typed");
+    }
+
+    async function handleUserText(text, source) {
+      state.lastText = text;
+      addMessage("user", text);
+      heardText.textContent = text;
+      heardSub.textContent = source === "voice" ? "语音识别结果已送入对话系统" : "文本输入直接进入对话系统";
+      if (!ensureSequenceReady(flowSequences.full)) return;
+      let replySource = "本地规则";
+      let reply = "";
+      try {
+        reply = await callDeepSeek(text);
+        if (reply) replySource = state.api.model || "deepseek-v4-flash";
+      } catch (err) {
+        addEventLog("DeepSeek 调用失败", `${err.message}；已回退本地规则。`);
+      }
+      if (!reply) reply = makeReply(text);
+      heardSub.textContent = "正在生成回复语音，并把真实 TTS 结果写入流程节点";
+      const speechResult = await createSpeechResult(reply);
+      await runFlow(text, reply, replySource, { mode: "full", sequence: flowSequences.full, speechResult });
+      addMessage("ai", reply);
+      await playSpeechResult(speechResult, reply);
+    }
+
+    function makeReply(text) {
+      const feature = selectedOption("feature").name;
+      const prosody = selectedOption("prosody").name;
+      const voice = selectedOption("library").name;
+      if (/流程|节点|识别|合成|模型/.test(text)) {
+        return `这句话会经过语音识别链路，声音被预处理、提取特征，再由声学模型和语言模型转成文字；生成回复后，文本会经过语言处理、韵律处理、语音库选择和单元拼接，最后播放出来。当前使用${feature}、${prosody}韵律和${voice}音色。`;
+      }
+      if (/你好|hello/i.test(text)) {
+        return `你好，我是语音流程实验助手。你可以问我普通问题，也可以点击右侧特征提取、韵律处理和语音库节点下方箭头，更换对应配置。`;
+      }
+      if (/天气|下雨|气温/.test(text)) {
+        return `我现在没有接入实时天气 API，所以不能准确查询今天当地天气。你可以看手机天气应用或告诉我城市，我可以给你一个出门前需要关注的天气检查清单。`;
+      }
+      if (/豆包|api|大模型|联网/.test(text)) {
+        return `如果要像豆包一样回答开放问题，需要接入火山引擎豆包模型 API。你提供 API Key、Endpoint ID 和服务区域后，我可以把这里的本地规则回复替换成真实模型调用。`;
+      }
+      return `你问的是：“${text}”。这是一个本地演示版助手，我会尽量按普通对话回答；如果需要准确联网信息或更强推理，可以接入豆包模型 API。`;
+    }
+
+    async function runFlow(userText, replyText, replySource = "本地规则", options = {}) {
+      const sequence = options.sequence || flowSequences.full;
+      if (!ensureSequenceReady(sequence)) return;
+      const dataByNode = buildDataMap(userText, replyText, replySource, options);
+      const snapshot = {
+        title: options.title || `对话流程 ${state.flowSnapshots.length + 1}`,
+        time: new Date().toLocaleTimeString(),
+        mode: options.mode || "full",
+        text: userText,
+        reply: replyText,
+        replySource,
+        config: configText(),
+        summary: options.finalSummary || finalSummaryForMode(options.mode || "full", dataByNode, userText, replyText),
+        nodes: dataByNode
+      };
+      state.flowSnapshots.unshift(snapshot);
+      clearActive();
+      hideAllNodeData(true);
+      state.activeLog = null;
+      addEventLog("开始数据流动", "观察节点图标、虚线动画和每个节点下方日志信息栏。");
+      for (let i = 0; i < sequence.length; i++) {
+        const id = sequence[i];
+        const node = document.getElementById(`node-${id}`);
+        if (!node || !dataByNode[id]) continue;
+        const def = getDef(id);
+        node.classList.add("processing");
+        showPacketAtNode(id, dataByNode[id]);
+        state.nodeData[id] = dataByNode[id];
+        showNodeData(id, dataByNode[id], true);
+        activateEdge(sequence[i], sequence[i + 1]);
+        await wait(i === 0 ? 420 : 560);
+        node.classList.remove("processing");
+        hideNodeData(id, true);
+      }
+      await wait(260);
+      packet.classList.remove("show");
+      clearActive();
+      addFlowLog(snapshot);
+      return snapshot;
+    }
+
+    function ensureSequenceReady(sequence) {
+      const missing = sequence.filter(id => !isNodeVisible(id));
+      if (missing.length || !hasRecommendedFlow(sequence)) {
+        const msg = missing.length
+          ? `请先把本次测试需要的教材节点拖入画布。缺少：${missing.map(id => getDef(id).title).join("、")}`
+          : "请先完成本次链路需要的节点连线，或点击“自动搭建推荐流程”进行教师演示。";
+        addEventLog("流程未完成", msg);
+        heardSub.textContent = msg;
+        return false;
+      }
+      return true;
+    }
+
+    function buildDataMap(userText, replyText, replySource = "本地规则", options = {}) {
+      const feature = configOptions.feature.selected;
+      const prosody = configOptions.prosody.selected;
+      const library = configOptions.library.selected;
+      const ttsProfile = currentTtsProfile();
+      const mode = options.mode || "full";
+      const sourceText = normalizeText(userText || options.sample?.recognizedText || replyText);
+      const cleanText = normalizeText(sourceText);
+      const tokens = segmentText(replyText);
+      const pinyinLike = tokens.map(token => guessPinyinLike(token));
+      const prosodyMarks = tokens.map((token, index) => ({
+        token,
+        pause: index === tokens.length - 1 ? "长停顿" : /[，。！？；]/.test(token) ? "中停顿" : "短停顿",
+        stress: index % 4 === 0 ? "轻重音" : "自然"
+      }));
+      const ttsInstruction = `${selectedOption("library").name}；${selectedOption("prosody").name}：${ttsProfile.prosodyLabel}`;
+      const featureText = {
+        clean: ["清晰语音特征", "置信度 92% / 安静环境快"],
+        noise: ["抗噪频谱特征", "置信度 94% / 杂音关键词稳定"],
+        rhythm: ["语速节奏特征", "置信度 90% / 快慢语速更稳"]
+      }[feature];
+      const prosodyText = {
+        happy: "开心：音调更高、语速稍快",
+        sad: "悲伤：音调更低、停顿更多",
+        slow: "慢速：语速明显降低",
+        strict: "严厉：重音更强、语气坚定"
+      }[prosody];
+      const voiceText = {
+        teacher: "亲切教师音色单元",
+        youth: "活泼青年音色单元",
+        serious: "严肃提醒音色单元"
+      }[library];
+      const make = (id, input, output, summary, note, cost = Math.floor(120 + Math.random() * 420)) => ({
+        title: getDef(id).title,
+        input,
+        output,
+        summary,
+        note,
+        detail: "",
+        cost
+      });
+      const map = {
+        mic: make("mic", options.sample?.audio ? `测试音频：${options.sample.audio}` : "空气声波", `PCM 音频流：16kHz/mono；估计时长 ${estimateDuration(sourceText)}s`, "声波被采集成数字音频", "麦克风输入形成连续波形。", 80),
+        vad: make("vad", `PCM 音频流：${sourceText}`, `有效语音片段：${cleanText}`, "静音被切掉，只保留说话片段", "端点检测判断开始和结束。", 96),
+        pre: make("pre", cleanText, normalizeText(cleanText), "降噪、回声消除、音量归一", "预处理让后续识别更稳定。", 132),
+        feat: make("feat", normalizeText(cleanText), `${featureText[0]}：${JSON.stringify(makeFeatureVector(cleanText))}`, `使用${featureText[0]}：${featureText[1]}`, selectedOption("feature").desc, 168),
+        am: make("am", featureText[0], `候选发音：${makeCandidatePhones(cleanText).join(" / ")}`, `声学匹配：${featureText[1]}`, "声学模型把特征对应到发音候选。", 210),
+        lm: make("lm", makeCandidatePhones(cleanText).join(" / "), cleanText, "语言模型选择最合理文字", "结合上下文减少同音词错误。", 185),
+        nlu: make("nlu", cleanText, JSON.stringify(extractIntent(cleanText), null, 2), "理解用户问题", "提取意图、关键词和课堂相关实体。", 145),
+        dm: make("dm", `意图 + 历史：${cleanText}`, `回复策略：${replySource}；配置：${configText()}`, `选择回答策略：${replySource}`, "普通问题正常回答，课程问题补充流程说明。", 130),
+        nlg: make("nlg", `回复策略：${replySource}`, replyText, `生成自然语言回复：${replySource}`, replySource === "本地规则" ? "未配置或调用失败时使用本地规则回复。" : "由 DeepSeek 对话模型生成回复。", 160),
+        text: make("text", replyText, `待处理文本：${replyText}`, "文本进入 TTS", "准备进行读音和韵律处理。", 90),
+        lang: make("lang", replyText, JSON.stringify({ segments: tokens, pronunciation: pinyinLike }, null, 2), "分词、多音字与词典规则", "把文字转为可朗读的符号序列。", 126),
+        prosody: make("prosody", JSON.stringify({ segments: tokens, pronunciation: pinyinLike }, null, 2), JSON.stringify({ style: prosodyText, marks: prosodyMarks }, null, 2), `韵律处理：${prosodyText}`, `${selectedOption("prosody").desc} 参数：语速 ${ttsProfile.rate.toFixed(2)}，音高 ${ttsProfile.pitch.toFixed(2)}。`, 150),
+        voice: make("voice", JSON.stringify({ style: prosodyText, marks: prosodyMarks }, null, 2), `音色：${voiceText}；指令：${ttsInstruction}`, `选择${voiceText}`, selectedOption("library").desc, 140),
+        unit: make("unit", `文本：${replyText}\n指令：${ttsInstruction}`, "等待云端 TTS 返回音频文件...", "声音单元拼接成连续语音", "云端 TTS 会返回音频 URL；若失败则回退浏览器朗读。", 190),
+        speaker: make("speaker", "合成音频文件", "等待播放结果...", "播放最终语音", "用户听到 AI 的回答。", 80)
+      };
+      applySpeechResultToDataMap(map, options.speechResult, replyText);
+      Object.entries(map).forEach(([id, data]) => {
+        data.detail = makeNodeDetail(id, data, { userText: sourceText, replyText, replySource, tokens, pinyinLike, prosodyMarks, ttsInstruction });
+      });
+      return Object.fromEntries((options.sequence || flowSequences.full).filter(id => map[id]).map(id => [id, map[id]]));
+    }
+
+    function hasRecommendedFlow(sequence = flowSequences.full) {
+      const requiredEdges = sequence.slice(0, -1).map((from, index) => [from, sequence[index + 1]]);
+      return requiredEdges.every(([from, to]) =>
+        state.edges.some(edge => edge.from === from && edge.to === to)
+      );
+    }
+
+    function applySpeechResultToDataMap(map, result, text) {
+      if (!result) return;
+      const output = result.audioUrl
+        ? `音频文件 URL：${result.audioUrl}`
+        : (result.detail || "浏览器朗读音频流");
+      if (map.unit) {
+        map.unit.output = output;
+        map.unit.audioUrl = result.audioUrl || "";
+        map.unit.summary = result.audioUrl ? "云端 TTS 已生成可播放音频" : "浏览器语音合成兜底输出";
+        map.unit.note = `${result.provider || "browser"} / ${result.voice || "默认音色"}`;
+        map.unit.detail = [
+          `待合成文本：${text}`,
+          `TTS 提供方：${result.provider || "browser"}`,
+          `音色：${result.voice || "默认"}`,
+          result.instructions ? `云端指令：${result.instructions}` : "",
+          result.detail || ""
+        ].filter(Boolean).join("\n");
+      }
+      if (map.speaker) {
+        map.speaker.input = result.audioUrl || "浏览器朗读音频流";
+        map.speaker.output = result.audioUrl
+          ? `最终输出音频：${result.audioUrl}`
+          : `最终输出：${result.detail || "浏览器朗读"}`;
+        map.speaker.audioUrl = result.audioUrl || "";
+        map.speaker.summary = `最终播放：${result.provider || "browser"} / ${result.voice || "默认音色"}`;
+        map.speaker.note = "日志中保留最终音频文件或浏览器朗读参数。";
+        map.speaker.detail = `最终输出已生成。\n${output}`;
+      }
+    }
+
+    function finalSummaryForMode(mode, nodes, userText, replyText) {
+      if (mode === "asr") return `最终识别文本：${nodes.lm?.output || userText}`;
+      if (mode === "tts") return `最终合成音频：${nodes.speaker?.output || nodes.unit?.output || replyText}`;
+      return `最终回答：${replyText}\n最终语音：${nodes.speaker?.output || nodes.unit?.output || "待播放"}`;
+    }
+
+    function activateEdge(from, to) {
+      document.querySelectorAll(".edge").forEach(edge => edge.classList.remove("active"));
+      if (!to) return;
+      const index = state.edges.findIndex(edge => edge.from === from && edge.to === to);
+      const path = svg.querySelector(`.edge[data-index="${index}"]`);
+      if (path) path.classList.add("active");
+    }
+
+    function clearActive() {
+      document.querySelectorAll(".edge").forEach(edge => edge.classList.remove("active"));
+      document.querySelectorAll(".node").forEach(node => node.classList.remove("processing"));
+    }
+
+    function showPacketAtNode(id, text) {
+      const el = document.getElementById(`node-${id}`);
+      if (!el) return;
+      const n = el.getBoundingClientRect();
+      const s = stageCanvas.getBoundingClientRect();
+      const label = typeof text === "string" ? text : (text.summary || text.output || "数据变化");
+      packet.innerHTML = `<span>${escapeHtml(label)}</span>`;
+      packet.style.left = `${n.left - s.left + n.width / 2}px`;
+      packet.style.top = `${n.top - s.top - 12}px`;
+      packet.classList.remove("show");
+      void packet.offsetWidth;
+      packet.classList.add("show");
+    }
+
+    async function createSpeechResult(text) {
+      if (state.api.backendAvailable && state.api.ttsConfigured) return createCloudSpeechResult(text);
+      return createBrowserSpeechResult(text);
+    }
+
+    async function createCloudSpeechResult(text) {
+      const profile = currentTtsProfile();
+      try {
+        const res = await fetch("api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text,
+            config: {
+              prosodyKey: configOptions.prosody.selected,
+              prosody: selectedOption("prosody").name,
+              libraryKey: configOptions.library.selected,
+              library: selectedOption("library").name
+            }
+          })
+        });
+        if (!res.ok) throw new Error(`云端 TTS ${res.status}`);
+        const data = await res.json();
+        let src = data.audioUrl || "";
+        if (!src && data.audioBase64) {
+          src = `data:${data.mime || "audio/mpeg"};base64,${data.audioBase64}`;
+        }
+        if (!src) throw new Error("云端 TTS 未返回音频");
+        addEventLog("云端语音合成", `${data.provider || state.api.ttsProvider}；音色 ${data.voice || selectedOption("library").name}；${profile.prosodyLabel}。`);
+        return {
+          provider: data.provider || state.api.ttsProvider,
+          voice: data.voice || selectedOption("library").name,
+          audioUrl: src,
+          model: data.model || state.api.ttsModel || "",
+          instructions: data.instructions || "",
+          detail: `云端 TTS 已返回音频文件。模型：${data.model || state.api.ttsModel || "-"}；音色：${data.voice || "-"}。`
+        };
+      } catch (err) {
+        addEventLog("云端 TTS 调用失败", `${err.message}；已回退浏览器朗读。`);
+        return createBrowserSpeechResult(text);
+      }
+    }
+
+    function createBrowserSpeechResult(text) {
+      const profile = currentTtsProfile();
+      const voice = pickBrowserVoice(profile);
+      addEventLog("浏览器语音合成", `${profile.prosodyLabel}；${profile.libraryLabel}；语速 ${profile.rate.toFixed(2)}，音高 ${profile.pitch.toFixed(2)}；浏览器音色 ${voice ? voice.name : "默认"}。`);
+      return Promise.resolve({
+        provider: "browser",
+        voice: voice ? voice.name : "默认",
+        audioUrl: "",
+        detail: `浏览器 SpeechSynthesis 朗读；语速 ${profile.rate.toFixed(2)}；音高 ${profile.pitch.toFixed(2)}。`
+      });
+    }
+
+    function playSpeechResult(result, text) {
+      if (result?.audioUrl) {
+        const audio = new Audio(result.audioUrl);
+        return new Promise(resolve => {
+          audio.onended = () => resolve(result);
+          audio.onerror = () => {
+            addEventLog("云端 TTS 播放失败", "音频文件已生成并写入日志，当前回退浏览器朗读。");
+            playBrowserSpeech(text).then(resolve);
+          };
+          audio.play().catch(() => playBrowserSpeech(text).then(resolve));
+        });
+      }
+      return playBrowserSpeech(text);
+    }
+
+    function playBrowserSpeech(text) {
+      if (!("speechSynthesis" in window)) return Promise.resolve(null);
+      speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(shapeSpeechText(text));
+      utter.lang = "zh-CN";
+      const profile = currentTtsProfile();
+      utter.rate = profile.rate;
+      utter.pitch = profile.pitch;
+      utter.volume = 1;
+      const voice = pickBrowserVoice(profile);
+      if (voice) utter.voice = voice;
+      return new Promise(resolve => {
+        const result = {
+          provider: "browser",
+          voice: voice ? voice.name : "默认",
+          audioUrl: "",
+          detail: `浏览器 SpeechSynthesis 朗读；语速 ${profile.rate.toFixed(2)}；音高 ${profile.pitch.toFixed(2)}。`
+        };
+        utter.onend = () => resolve(result);
+        utter.onerror = () => resolve(result);
+        speechSynthesis.speak(utter);
+      });
+    }
+
+    function attachSpeechResultToLatestSnapshot(result) {
+      if (!result || !state.flowSnapshots.length) return;
+      const snapshot = state.flowSnapshots[0];
+      const unit = snapshot.nodes?.unit;
+      const speaker = snapshot.nodes?.speaker;
+      if (unit) {
+        unit.output = result.audioUrl ? `音频文件 URL：${result.audioUrl}` : result.detail;
+        unit.audioUrl = result.audioUrl || "";
+        unit.detail = `${unit.detail || ""}\n实际合成结果：${result.detail || ""}\n${result.instructions ? `云端指令：${result.instructions}` : ""}`.trim();
+      }
+      if (speaker) {
+        speaker.input = result.audioUrl || "浏览器朗读音频流";
+        speaker.output = `已播放：${result.provider || "browser"} / ${result.voice || "默认音色"}`;
+        speaker.audioUrl = result.audioUrl || "";
+        speaker.detail = `最终播放结果已记录。${result.audioUrl ? `音频文件：${result.audioUrl}` : result.detail}`;
+      }
+      addFlowLog(snapshot, true);
+      if (state.activeLog === snapshot) showSnapshotOnNodes(snapshot);
+    }
+
+    function addMessage(role, text) {
+      const row = document.createElement("div");
+      row.className = `msg-row ${role === "user" ? "user" : "ai"}`;
+      row.innerHTML = role === "user"
+        ? `<div class="bubble">${escapeHtml(text)}</div><div class="avatar">我</div>`
+        : `<div class="avatar"><span class="mini-logo"></span></div><div class="bubble">${escapeHtml(text)}</div>`;
+      chatScroll.appendChild(row);
+      chatScroll.scrollTop = chatScroll.scrollHeight;
+    }
+
+    function addFlowLog(snapshot, updateExisting = false) {
+      if (updateExisting && snapshot.logItem) {
+        const label = `${snapshot.title} · ${snapshot.time}`;
+        const text = logSummaryText(snapshot);
+        snapshot.logItem.innerHTML = `<strong>${escapeHtml(label)}</strong><span>${escapeHtml(text)}</span>`;
+        return;
+      }
+      const data = {
+        title: `${snapshot.title} · ${snapshot.time}`,
+        text: logSummaryText(snapshot),
+        nodeId: "dm",
+        input: snapshot.text,
+        output: snapshot.summary || snapshot.reply,
+        cost: 0,
+        snapshot
+      };
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "log-item";
+      item.innerHTML = `<strong>${escapeHtml(data.title)}</strong><span>${escapeHtml(data.text)}</span>`;
+      item.addEventListener("click", e => {
+        e.stopPropagation();
+        showLogPop(data);
+      });
+      snapshot.logItem = item;
+      logBox.prepend(item);
+      while (logBox.children.length > 12) logBox.lastElementChild.remove();
+    }
+
+    function logSummaryText(snapshot) {
+      const input = snapshot.mode === "tts" ? `待合成：“${short(snapshot.reply)}”` : `输入：“${short(snapshot.text)}”`;
+      const output = snapshot.summary || snapshot.nodes?.speaker?.output || snapshot.nodes?.lm?.output || snapshot.reply || "已生成";
+      return `${input}；最终输出：${short(output)}`;
+    }
+
+    function addEventLog(title, text) {
+      heardSub.textContent = `${title}：${text}`;
+    }
+
+    function log(title, text, nodeId = "dm", input = "当前流程上下文", output = "节点处理结果", cost, snapshot = null) {
+      const data = { title, text, nodeId, input, output, cost, snapshot };
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "log-item";
+      item.innerHTML = `<strong>${escapeHtml(title)}</strong><span>${escapeHtml(text)}</span>`;
+      item.addEventListener("click", e => {
+        e.stopPropagation();
+        showLogPop(data);
+      });
+      logBox.prepend(item);
+      while (logBox.children.length > 24) logBox.lastElementChild.remove();
+    }
+
+    function getDef(id) {
+      return nodeDefs.find(def => def.id === id);
+    }
+
+    function short(text) {
+      return text.length > 24 ? `${text.slice(0, 24)}...` : text;
+    }
+
+    function shortText(text, limit = 36) {
+      const value = String(text || "").replace(/\s+/g, " ");
+      return value.length > limit ? `${value.slice(0, limit)}...` : value;
+    }
+
+    function formatNodeValue(value) {
+      if (typeof value === "string") return value;
+      return JSON.stringify(value, null, 2);
+    }
+
+    function normalizeText(text) {
+      return String(text || "").replace(/\s+/g, " ").trim();
+    }
+
+    function estimateDuration(text) {
+      return Math.max(1.2, Math.min(12, normalizeText(text).length / 4.5)).toFixed(1);
+    }
+
+    function segmentText(text) {
+      const matches = String(text || "").match(/[\u4e00-\u9fa5A-Za-z0-9]+|[，。！？；：,.!?;:]/g);
+      return matches && matches.length ? matches : [String(text || "")];
+    }
+
+    function guessPinyinLike(token) {
+      if (/^[，。！？；：,.!?;:]$/.test(token)) return token;
+      if (/^[A-Za-z0-9]+$/.test(token)) return token.toLowerCase();
+      return Array.from(token).map(ch => /[\u4e00-\u9fa5]/.test(ch) ? `${ch}(读音)` : ch).join(" ");
+    }
+
+    function makeFeatureVector(text) {
+      const length = normalizeText(text).length || 1;
+      return {
+        durationSec: Number(estimateDuration(text)),
+        avgEnergy: Number((0.54 + Math.min(length, 30) / 100).toFixed(2)),
+        pitchContour: ["上升", "平稳", length % 2 ? "轻微下降" : "轻微上扬"],
+        syllableCount: Math.max(1, Math.round(length * 0.78))
+      };
+    }
+
+    function makeCandidatePhones(text) {
+      return segmentText(text).filter(token => !/^[，。！？；：,.!?;:]$/.test(token)).slice(0, 8).map(token => `${token} -> ${guessPinyinLike(token)}`);
+    }
+
+    function extractIntent(text) {
+      const keywords = segmentText(text).filter(token => /[\u4e00-\u9fa5A-Za-z0-9]/.test(token)).slice(0, 8);
+      return {
+        intent: /天气|下雨|气温/.test(text) ? "查询天气" : /识别|合成|流程|节点/.test(text) ? "学习语音流程" : "普通对话",
+        keywords,
+        originalText: text
+      };
+    }
+
+    function makeNodeDetail(id, data, context) {
+      const common = `节点：${data.title}\n配置：${configText()}\n耗时：${data.cost} ms`;
+      const extra = {
+        mic: `采样说明：课堂演示按 16kHz 单声道 PCM 展示，真实浏览器音频由 Web Speech API 接管。\n原始文本代理：${context.userText}`,
+        vad: `VAD 规则：检测到连续语音后保留有效片段，静音段从展示数据中移除。`,
+        pre: `预处理：去除首尾空白、合并多余空格、模拟降噪和音量归一。`,
+        feat: `特征方法：${selectedOption("feature").name}\n影响：${selectedOption("feature").desc}`,
+        am: `声学模型输出多个候选发音，再交给语言模型选择最合理文字。`,
+        lm: `语言模型结合上下文把候选发音恢复成文本：${context.userText}`,
+        nlu: `意图识别结果用于决定对话策略。`,
+        dm: `回复来源：${context.replySource}`,
+        nlg: `完整回复文本已生成并进入 TTS 链路。`,
+        text: `待朗读文本保持完整，不再截断。`,
+        lang: `分段结果：${context.tokens.join(" | ")}\n读音序列：${context.pinyinLike.join(" | ")}`,
+        prosody: `韵律标注：${JSON.stringify(context.prosodyMarks, null, 2)}`,
+        voice: `音色与情绪指令：${context.ttsInstruction}`,
+        unit: `等待 speak() 调用云端 TTS 后写入真实音频 URL。`,
+        speaker: `等待音频播放后写入最终播放结果。`
+      }[id] || "";
+      return `${common}\n${extra}`;
+    }
+
+    function wait(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    }
+
+    setup();
+  </script>
+</body>
+</html>
