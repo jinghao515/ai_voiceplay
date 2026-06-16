@@ -1,0 +1,6 @@
+app.env
+.env
+.git
+node_modules
+*.log
+server-test.pid
