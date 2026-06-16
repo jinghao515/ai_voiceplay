@@ -839,8 +839,8 @@
       left: 50%;
       top: 108px;
       z-index: 9;
-      width: 248px;
-      max-height: 210px;
+      width: clamp(280px, 25vw, 360px);
+      max-height: min(360px, 48vh);
       display: none;
       padding: 9px;
       border: 1px solid #cde0ec;
@@ -856,14 +856,14 @@
     }
 
     .stage-canvas.log-layout {
-      min-width: 2380px;
-      min-height: 1460px;
+      min-width: 2840px;
+      min-height: 1720px;
     }
 
     .stage-canvas.log-layout .node-data {
       top: 118px;
-      width: 320px;
-      max-height: 260px;
+      width: 360px;
+      max-height: 340px;
     }
 
     .stage-canvas.log-layout .node {
@@ -871,16 +871,16 @@
     }
 
     .stage-canvas.log-layout .lane-band {
-      height: 314px;
+      height: 360px;
     }
 
     .stage-canvas.log-layout .lane-band.asr { top: 44px; }
-    .stage-canvas.log-layout .lane-band.dialog { top: 524px; }
-    .stage-canvas.log-layout .lane-band.tts { top: 1004px; }
+    .stage-canvas.log-layout .lane-band.dialog { top: 626px; }
+    .stage-canvas.log-layout .lane-band.tts { top: 1208px; }
 
     .stage-canvas.log-layout .lane-label.asr { top: 20px; }
-    .stage-canvas.log-layout .lane-label.dialog { top: 500px; }
-    .stage-canvas.log-layout .lane-label.tts { top: 980px; }
+    .stage-canvas.log-layout .lane-label.dialog { top: 602px; }
+    .stage-canvas.log-layout .lane-label.tts { top: 1184px; }
 
     .node-data.show {
       display: block;
@@ -894,27 +894,31 @@
 
     .node-data-flow {
       display: grid;
-      grid-template-columns: 1fr 20px 1fr;
-      gap: 5px;
-      align-items: center;
+      grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+      gap: 6px;
+      align-items: stretch;
       font-size: 11px;
       line-height: 1.35;
     }
 
     .node-data-cell {
-      min-height: 42px;
-      display: grid;
-      place-items: center;
+      min-height: 46px;
+      max-height: 76px;
+      display: block;
       padding: 6px;
       border-radius: 7px;
       background: #f2f8fc;
-      text-align: center;
+      text-align: left;
+      overflow: auto;
+      word-break: break-word;
+      scrollbar-gutter: stable;
     }
 
     .node-data-arrow {
       color: var(--blue);
       font-weight: 900;
       text-align: center;
+      align-self: center;
     }
 
     .node-data small {
@@ -938,7 +942,7 @@
     }
 
     .node-data-detail pre {
-      max-height: 92px;
+      max-height: 132px;
       overflow: auto;
       margin: 2px 0 0;
       padding: 6px;
@@ -1541,9 +1545,27 @@
     };
 
     const samples = [
-      { title: "清晰语音测试", type: "ASR", audio: "samples/asr_beep_clean.wav", text: "你好，我想知道语音识别和语音合成分别做了什么。" },
-      { title: "噪声语音测试", type: "ASR", audio: "samples/asr_beep_noisy.wav", text: "教室里有一些背景声，请识别我说的关键内容：人工智能可以理解语言。" },
-      { title: "合成朗读测试", type: "TTS", text: "请用当前选择的韵律和语音库朗读这句话：同一句文字在不同语气和音色下，会给人完全不同的感受。" }
+      {
+        title: "语音识别测试",
+        type: "ASR",
+        mode: "asr",
+        audio: "samples/asr_test_clean_voice.wav",
+        text: "人工智能正在帮助我们理解声音，语音识别会把这句话转换成文字。",
+        recognizedText: "人工智能正在帮助我们理解声音，语音识别会把这句话转换成文字。"
+      },
+      {
+        title: "文字转语音测试",
+        type: "TTS",
+        mode: "tts",
+        text: "同一句文字，换个语气和音色，听起来就很不一样。"
+      },
+      {
+        title: "完整链路测试",
+        type: "完整",
+        mode: "full",
+        audio: "samples/full_chain_question_voice.wav",
+        text: "请解释一下语音合成是什么，它怎样把文字变成自然清晰的声音？"
+      }
     ];
 
     const recommendedEdges = [
@@ -1551,6 +1573,12 @@
       ["lm", "nlu"], ["nlu", "dm"], ["dm", "nlg"], ["nlg", "text"],
       ["text", "lang"], ["lang", "prosody"], ["prosody", "voice"], ["voice", "unit"], ["unit", "speaker"]
     ];
+
+    const flowSequences = {
+      asr: ["mic", "vad", "pre", "feat", "am", "lm"],
+      tts: ["text", "lang", "prosody", "voice", "unit", "speaker"],
+      full: ["mic", "vad", "pre", "feat", "am", "lm", "nlu", "dm", "nlg", "text", "lang", "prosody", "voice", "unit", "speaker"]
+    };
 
     const state = {
       edges: [],
@@ -1570,6 +1598,8 @@
       ignoreRecognition: false,
       restartingRecognition: false,
       silenceTimer: null,
+      recognitionWatchdog: null,
+      lastRecognitionAt: 0,
       pendingTranscript: "",
       isProcessingVoice: false,
       selectedSample: null,
@@ -1775,10 +1805,7 @@
     function bindControls() {
       document.getElementById("autoBtn").addEventListener("click", autoBuild);
       document.getElementById("clearBtn").addEventListener("click", clearEdges);
-      document.getElementById("runBtn").addEventListener("click", () => {
-        const text = getActiveTestText();
-        runFlow(text, makeReply(text), "测试数据");
-      });
+      document.getElementById("runBtn").addEventListener("click", runSelectedSample);
       document.getElementById("sendBtn").addEventListener("click", submitText);
       document.getElementById("textInput").addEventListener("keydown", e => {
         if (e.key === "Enter") submitText();
@@ -2058,9 +2085,9 @@
           });
         }
         const positions = {
-          mic: [150, 80], vad: [500, 80], pre: [850, 80], feat: [1200, 80], am: [1550, 80], lm: [1900, 80],
-          nlu: [650, 560], dm: [1060, 560], nlg: [1470, 560],
-          text: [150, 1040], lang: [500, 1040], prosody: [850, 1040], voice: [1200, 1040], unit: [1550, 1040], speaker: [1900, 1040]
+          mic: [150, 80], vad: [610, 80], pre: [1070, 80], feat: [1530, 80], am: [1990, 80], lm: [2450, 80],
+          nlu: [750, 690], dm: [1280, 690], nlg: [1810, 690],
+          text: [150, 1280], lang: [610, 1280], prosody: [1070, 1280], voice: [1530, 1280], unit: [1990, 1280], speaker: [2450, 1280]
         };
         Object.entries(positions).forEach(([id, [x, y]]) => {
           const el = document.getElementById(`node-${id}`);
@@ -2198,6 +2225,65 @@
         return samples[state.selectedSample].text || state.lastText;
       }
       return state.lastText;
+    }
+
+    async function runSelectedSample() {
+      const sample = samples[state.selectedSample] || samples[0];
+      state.selectedSample = samples.indexOf(sample);
+      renderSamples();
+      const mode = sample.mode || "full";
+      const inputText = sample.recognizedText || sample.text || state.lastText;
+      document.getElementById("textInput").value = inputText;
+      state.lastText = inputText;
+
+      if (!ensureSequenceReady(flowSequences[mode] || flowSequences.full)) return;
+
+      if (mode === "asr") {
+        await runFlow(inputText, inputText, "ASR 测试数据", {
+          mode,
+          sequence: flowSequences.asr,
+          title: "语音识别测试",
+          finalSummary: `最终识别文本：${inputText}`,
+          sample
+        });
+        return;
+      }
+
+      if (mode === "tts") {
+        heardSub.textContent = "正在生成 TTS 测试音频，请稍候...";
+        const speechResult = await createSpeechResult(inputText);
+        const snapshot = await runFlow("", inputText, "TTS 测试数据", {
+          mode,
+          sequence: flowSequences.tts,
+          title: "文字转语音测试",
+          finalSummary: `最终合成音频：${speechResult?.audioUrl || speechResult?.detail || "浏览器朗读"}`,
+          speechResult,
+          sample
+        });
+        if (snapshot) await playSpeechResult(speechResult, inputText);
+        return;
+      }
+
+      let replySource = "本地规则";
+      let reply = "";
+      try {
+        reply = await callDeepSeek(inputText);
+        if (reply) replySource = state.api.model || "deepseek-v4-flash";
+      } catch (err) {
+        addEventLog("DeepSeek 调用失败", `${err.message}；已回退本地规则。`);
+      }
+      if (!reply) reply = makeReply(inputText);
+      heardSub.textContent = "正在生成完整链路的 TTS 音频，请稍候...";
+      const speechResult = await createSpeechResult(reply);
+      const snapshot = await runFlow(inputText, reply, replySource, {
+        mode,
+        sequence: flowSequences.full,
+        title: "完整链路测试",
+        finalSummary: `最终回答：${reply}`,
+        speechResult,
+        sample
+      });
+      if (snapshot) await playSpeechResult(speechResult, reply);
     }
 
     async function loadApiConfig() {
@@ -2364,9 +2450,13 @@
         state.recognition.onstart = () => {
           state.recognitionActive = true;
           state.listening = true;
+          state.lastRecognitionAt = Date.now();
+          armRecognitionWatchdog();
         };
         state.recognition.onresult = event => {
           if (state.ignoreRecognition || state.isProcessingVoice) return;
+          state.lastRecognitionAt = Date.now();
+          armRecognitionWatchdog();
           let finalText = state.pendingTranscript || "";
           let interim = "";
           for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -2384,8 +2474,10 @@
         };
         state.recognition.onerror = event => {
           state.restartingRecognition = false;
+          clearTimeout(state.recognitionWatchdog);
           if (event.error === "no-speech") {
             heardSub.textContent = "暂未检测到语音，请继续说话或靠近麦克风";
+            armRecognitionWatchdog();
             return;
           }
           if (event.error === "aborted") return;
@@ -2394,6 +2486,7 @@
         };
         state.recognition.onend = () => {
           state.recognitionActive = false;
+          clearTimeout(state.recognitionWatchdog);
           if (state.keepListening && !state.restartingRecognition && !state.isProcessingVoice) {
             state.restartingRecognition = true;
             heardSub.textContent = "识别服务短暂停止，正在自动恢复监听";
@@ -2437,6 +2530,7 @@
       if (writeLog) addEventLog("开始采集语音", "已保持麦克风会话，后续讲话无需重复授权。");
       try {
         state.recognition.start();
+        armRecognitionWatchdog();
       } catch (err) {
         stopRecognition(false);
         state.restartingRecognition = false;
@@ -2452,6 +2546,7 @@
     function stopRecognition(callStop = true) {
       state.listening = false;
       state.recognitionActive = false;
+      clearTimeout(state.recognitionWatchdog);
       document.getElementById("micBtn").classList.remove("recording");
       voiceStage.classList.remove("listening");
       if (callStop && state.recognition) {
@@ -2471,9 +2566,25 @@
         state.micStream = null;
       }
       speechSynthesis.cancel();
+      clearTimeout(state.recognitionWatchdog);
       micStatus.classList.remove("ready");
       micStatus.querySelector("span:last-child").textContent = "已结束";
       heardSub.textContent = "已结束对话；再次点击麦克风会重新开始会话";
+    }
+
+    function armRecognitionWatchdog() {
+      clearTimeout(state.recognitionWatchdog);
+      if (!state.keepListening || state.isProcessingVoice || !state.recognition) return;
+      state.recognitionWatchdog = setTimeout(() => {
+        const elapsed = Date.now() - (state.lastRecognitionAt || 0);
+        if (!state.keepListening || state.isProcessingVoice) return;
+        if (elapsed >= 8500 && !state.pendingTranscript) {
+          heardText.textContent = "麦克风已开启，但浏览器识别服务暂无文字返回";
+          heardSub.textContent = "请确认使用新版 Edge/Chrome、系统麦克风输入有声音；若仍无结果，可先用文本输入测试流程。";
+          addEventLog("语音识别无返回", "权限已通过，但 Web Speech 识别服务没有返回 onresult。");
+        }
+        armRecognitionWatchdog();
+      }, 9000);
     }
 
     function scheduleSilenceSubmit() {
@@ -2514,6 +2625,7 @@
       addMessage("user", text);
       heardText.textContent = text;
       heardSub.textContent = source === "voice" ? "语音识别结果已送入对话系统" : "文本输入直接进入对话系统";
+      if (!ensureSequenceReady(flowSequences.full)) return;
       let replySource = "本地规则";
       let reply = "";
       try {
@@ -2523,10 +2635,11 @@
         addEventLog("DeepSeek 调用失败", `${err.message}；已回退本地规则。`);
       }
       if (!reply) reply = makeReply(text);
-      await runFlow(text, reply, replySource);
+      heardSub.textContent = "正在生成回复语音，并把真实 TTS 结果写入流程节点";
+      const speechResult = await createSpeechResult(reply);
+      await runFlow(text, reply, replySource, { mode: "full", sequence: flowSequences.full, speechResult });
       addMessage("ai", reply);
-      const speechResult = await speak(reply);
-      attachSpeechResultToLatestSnapshot(speechResult);
+      await playSpeechResult(speechResult, reply);
     }
 
     function makeReply(text) {
@@ -2548,25 +2661,19 @@
       return `你问的是：“${text}”。这是一个本地演示版助手，我会尽量按普通对话回答；如果需要准确联网信息或更强推理，可以接入豆包模型 API。`;
     }
 
-    async function runFlow(userText, replyText, replySource = "本地规则") {
-      const sequence = ["mic", "vad", "pre", "feat", "am", "lm", "nlu", "dm", "nlg", "text", "lang", "prosody", "voice", "unit", "speaker"];
-      const missing = sequence.filter(id => !isNodeVisible(id));
-      if (missing.length || !hasRecommendedFlow()) {
-        const msg = missing.length
-          ? `请先把所有教材节点拖入画布。缺少：${missing.map(id => getDef(id).title).join("、")}`
-          : "请先完成节点连线，或点击“自动搭建推荐流程”进行教师演示。";
-        addEventLog("流程未完成", msg);
-        heardSub.textContent = msg;
-        return;
-      }
-      const dataByNode = buildDataMap(userText, replyText, replySource);
+    async function runFlow(userText, replyText, replySource = "本地规则", options = {}) {
+      const sequence = options.sequence || flowSequences.full;
+      if (!ensureSequenceReady(sequence)) return;
+      const dataByNode = buildDataMap(userText, replyText, replySource, options);
       const snapshot = {
-        title: `对话流程 ${state.flowSnapshots.length + 1}`,
+        title: options.title || `对话流程 ${state.flowSnapshots.length + 1}`,
         time: new Date().toLocaleTimeString(),
+        mode: options.mode || "full",
         text: userText,
         reply: replyText,
         replySource,
         config: configText(),
+        summary: options.finalSummary || finalSummaryForMode(options.mode || "full", dataByNode, userText, replyText),
         nodes: dataByNode
       };
       state.flowSnapshots.unshift(snapshot);
@@ -2577,7 +2684,7 @@
       for (let i = 0; i < sequence.length; i++) {
         const id = sequence[i];
         const node = document.getElementById(`node-${id}`);
-        if (!node) continue;
+        if (!node || !dataByNode[id]) continue;
         const def = getDef(id);
         node.classList.add("processing");
         showPacketAtNode(id, dataByNode[id]);
@@ -2595,12 +2702,27 @@
       return snapshot;
     }
 
-    function buildDataMap(userText, replyText, replySource = "本地规则") {
+    function ensureSequenceReady(sequence) {
+      const missing = sequence.filter(id => !isNodeVisible(id));
+      if (missing.length || !hasRecommendedFlow(sequence)) {
+        const msg = missing.length
+          ? `请先把本次测试需要的教材节点拖入画布。缺少：${missing.map(id => getDef(id).title).join("、")}`
+          : "请先完成本次链路需要的节点连线，或点击“自动搭建推荐流程”进行教师演示。";
+        addEventLog("流程未完成", msg);
+        heardSub.textContent = msg;
+        return false;
+      }
+      return true;
+    }
+
+    function buildDataMap(userText, replyText, replySource = "本地规则", options = {}) {
       const feature = configOptions.feature.selected;
       const prosody = configOptions.prosody.selected;
       const library = configOptions.library.selected;
       const ttsProfile = currentTtsProfile();
-      const cleanText = normalizeText(userText);
+      const mode = options.mode || "full";
+      const sourceText = normalizeText(userText || options.sample?.recognizedText || replyText);
+      const cleanText = normalizeText(sourceText);
       const tokens = segmentText(replyText);
       const pinyinLike = tokens.map(token => guessPinyinLike(token));
       const prosodyMarks = tokens.map((token, index) => ({
@@ -2635,8 +2757,8 @@
         cost
       });
       const map = {
-        mic: make("mic", "空气声波", `PCM 音频流：16kHz/mono；估计时长 ${estimateDuration(userText)}s`, "声波被采集成数字音频", "麦克风输入形成连续波形。", 80),
-        vad: make("vad", `PCM 音频流：${userText}`, `有效语音片段：${cleanText}`, "静音被切掉，只保留说话片段", "端点检测判断开始和结束。", 96),
+        mic: make("mic", options.sample?.audio ? `测试音频：${options.sample.audio}` : "空气声波", `PCM 音频流：16kHz/mono；估计时长 ${estimateDuration(sourceText)}s`, "声波被采集成数字音频", "麦克风输入形成连续波形。", 80),
+        vad: make("vad", `PCM 音频流：${sourceText}`, `有效语音片段：${cleanText}`, "静音被切掉，只保留说话片段", "端点检测判断开始和结束。", 96),
         pre: make("pre", cleanText, normalizeText(cleanText), "降噪、回声消除、音量归一", "预处理让后续识别更稳定。", 132),
         feat: make("feat", normalizeText(cleanText), `${featureText[0]}：${JSON.stringify(makeFeatureVector(cleanText))}`, `使用${featureText[0]}：${featureText[1]}`, selectedOption("feature").desc, 168),
         am: make("am", featureText[0], `候选发音：${makeCandidatePhones(cleanText).join(" / ")}`, `声学匹配：${featureText[1]}`, "声学模型把特征对应到发音候选。", 210),
@@ -2651,16 +2773,54 @@
         unit: make("unit", `文本：${replyText}\n指令：${ttsInstruction}`, "等待云端 TTS 返回音频文件...", "声音单元拼接成连续语音", "云端 TTS 会返回音频 URL；若失败则回退浏览器朗读。", 190),
         speaker: make("speaker", "合成音频文件", "等待播放结果...", "播放最终语音", "用户听到 AI 的回答。", 80)
       };
+      applySpeechResultToDataMap(map, options.speechResult, replyText);
       Object.entries(map).forEach(([id, data]) => {
-        data.detail = makeNodeDetail(id, data, { userText, replyText, replySource, tokens, pinyinLike, prosodyMarks, ttsInstruction });
+        data.detail = makeNodeDetail(id, data, { userText: sourceText, replyText, replySource, tokens, pinyinLike, prosodyMarks, ttsInstruction });
       });
-      return map;
+      return Object.fromEntries((options.sequence || flowSequences.full).filter(id => map[id]).map(id => [id, map[id]]));
     }
 
-    function hasRecommendedFlow() {
-      return recommendedEdges.every(([from, to]) =>
+    function hasRecommendedFlow(sequence = flowSequences.full) {
+      const requiredEdges = sequence.slice(0, -1).map((from, index) => [from, sequence[index + 1]]);
+      return requiredEdges.every(([from, to]) =>
         state.edges.some(edge => edge.from === from && edge.to === to)
       );
+    }
+
+    function applySpeechResultToDataMap(map, result, text) {
+      if (!result) return;
+      const output = result.audioUrl
+        ? `音频文件 URL：${result.audioUrl}`
+        : (result.detail || "浏览器朗读音频流");
+      if (map.unit) {
+        map.unit.output = output;
+        map.unit.audioUrl = result.audioUrl || "";
+        map.unit.summary = result.audioUrl ? "云端 TTS 已生成可播放音频" : "浏览器语音合成兜底输出";
+        map.unit.note = `${result.provider || "browser"} / ${result.voice || "默认音色"}`;
+        map.unit.detail = [
+          `待合成文本：${text}`,
+          `TTS 提供方：${result.provider || "browser"}`,
+          `音色：${result.voice || "默认"}`,
+          result.instructions ? `云端指令：${result.instructions}` : "",
+          result.detail || ""
+        ].filter(Boolean).join("\n");
+      }
+      if (map.speaker) {
+        map.speaker.input = result.audioUrl || "浏览器朗读音频流";
+        map.speaker.output = result.audioUrl
+          ? `最终输出音频：${result.audioUrl}`
+          : `最终输出：${result.detail || "浏览器朗读"}`;
+        map.speaker.audioUrl = result.audioUrl || "";
+        map.speaker.summary = `最终播放：${result.provider || "browser"} / ${result.voice || "默认音色"}`;
+        map.speaker.note = "日志中保留最终音频文件或浏览器朗读参数。";
+        map.speaker.detail = `最终输出已生成。\n${output}`;
+      }
+    }
+
+    function finalSummaryForMode(mode, nodes, userText, replyText) {
+      if (mode === "asr") return `最终识别文本：${nodes.lm?.output || userText}`;
+      if (mode === "tts") return `最终合成音频：${nodes.speaker?.output || nodes.unit?.output || replyText}`;
+      return `最终回答：${replyText}\n最终语音：${nodes.speaker?.output || nodes.unit?.output || "待播放"}`;
     }
 
     function activateEdge(from, to) {
@@ -2690,33 +2850,12 @@
       packet.classList.add("show");
     }
 
-    function speak(text) {
-      if (state.api.backendAvailable && state.api.ttsConfigured) return speakWithCloudTts(text);
-      if (!("speechSynthesis" in window)) return Promise.resolve();
-      speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(shapeSpeechText(text));
-      utter.lang = "zh-CN";
-      const profile = currentTtsProfile();
-      utter.rate = profile.rate;
-      utter.pitch = profile.pitch;
-      utter.volume = 1;
-      const voice = pickBrowserVoice(profile);
-      if (voice) utter.voice = voice;
-      addEventLog("语音合成参数", `${profile.prosodyLabel}；${profile.libraryLabel}；语速 ${profile.rate.toFixed(2)}，音高 ${profile.pitch.toFixed(2)}；浏览器音色 ${voice ? voice.name : "默认"}。`);
-      return new Promise(resolve => {
-        const result = {
-          provider: "browser",
-          voice: voice ? voice.name : "默认",
-          audioUrl: "",
-          detail: `浏览器 SpeechSynthesis 朗读；语速 ${profile.rate.toFixed(2)}；音高 ${profile.pitch.toFixed(2)}。`
-        };
-        utter.onend = () => resolve(result);
-        utter.onerror = () => resolve(result);
-        speechSynthesis.speak(utter);
-      });
+    async function createSpeechResult(text) {
+      if (state.api.backendAvailable && state.api.ttsConfigured) return createCloudSpeechResult(text);
+      return createBrowserSpeechResult(text);
     }
 
-    async function speakWithCloudTts(text) {
+    async function createCloudSpeechResult(text) {
       const profile = currentTtsProfile();
       try {
         const res = await fetch("api/tts", {
@@ -2740,30 +2879,49 @@
         }
         if (!src) throw new Error("云端 TTS 未返回音频");
         addEventLog("云端语音合成", `${data.provider || state.api.ttsProvider}；音色 ${data.voice || selectedOption("library").name}；${profile.prosodyLabel}。`);
-        const audio = new Audio(src);
-        return new Promise(resolve => {
-          const result = {
-            provider: data.provider || state.api.ttsProvider,
-            voice: data.voice || selectedOption("library").name,
-            audioUrl: src,
-            instructions: data.instructions || "",
-            detail: `云端 TTS 已返回音频文件。模型：${data.model || state.api.ttsModel || "-"}；音色：${data.voice || "-"}。`
-          };
-          audio.onended = () => resolve(result);
-          audio.onerror = () => {
-            addEventLog("云端 TTS 播放失败", "已回退浏览器朗读。");
-            speakWithBrowserTts(text).then(resolve);
-          };
-          audio.play().catch(() => speakWithBrowserTts(text).then(resolve));
-        });
+        return {
+          provider: data.provider || state.api.ttsProvider,
+          voice: data.voice || selectedOption("library").name,
+          audioUrl: src,
+          model: data.model || state.api.ttsModel || "",
+          instructions: data.instructions || "",
+          detail: `云端 TTS 已返回音频文件。模型：${data.model || state.api.ttsModel || "-"}；音色：${data.voice || "-"}。`
+        };
       } catch (err) {
         addEventLog("云端 TTS 调用失败", `${err.message}；已回退浏览器朗读。`);
-        return speakWithBrowserTts(text);
+        return createBrowserSpeechResult(text);
       }
     }
 
-    function speakWithBrowserTts(text) {
-      if (!("speechSynthesis" in window)) return Promise.resolve();
+    function createBrowserSpeechResult(text) {
+      const profile = currentTtsProfile();
+      const voice = pickBrowserVoice(profile);
+      addEventLog("浏览器语音合成", `${profile.prosodyLabel}；${profile.libraryLabel}；语速 ${profile.rate.toFixed(2)}，音高 ${profile.pitch.toFixed(2)}；浏览器音色 ${voice ? voice.name : "默认"}。`);
+      return Promise.resolve({
+        provider: "browser",
+        voice: voice ? voice.name : "默认",
+        audioUrl: "",
+        detail: `浏览器 SpeechSynthesis 朗读；语速 ${profile.rate.toFixed(2)}；音高 ${profile.pitch.toFixed(2)}。`
+      });
+    }
+
+    function playSpeechResult(result, text) {
+      if (result?.audioUrl) {
+        const audio = new Audio(result.audioUrl);
+        return new Promise(resolve => {
+          audio.onended = () => resolve(result);
+          audio.onerror = () => {
+            addEventLog("云端 TTS 播放失败", "音频文件已生成并写入日志，当前回退浏览器朗读。");
+            playBrowserSpeech(text).then(resolve);
+          };
+          audio.play().catch(() => playBrowserSpeech(text).then(resolve));
+        });
+      }
+      return playBrowserSpeech(text);
+    }
+
+    function playBrowserSpeech(text) {
+      if (!("speechSynthesis" in window)) return Promise.resolve(null);
       speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(shapeSpeechText(text));
       utter.lang = "zh-CN";
@@ -2773,7 +2931,6 @@
       utter.volume = 1;
       const voice = pickBrowserVoice(profile);
       if (voice) utter.voice = voice;
-      addEventLog("浏览器语音合成", `${profile.prosodyLabel}；${profile.libraryLabel}；语速 ${profile.rate.toFixed(2)}，音高 ${profile.pitch.toFixed(2)}；浏览器音色 ${voice ? voice.name : "默认"}。`);
       return new Promise(resolve => {
         const result = {
           provider: "browser",
@@ -2820,16 +2977,16 @@
     function addFlowLog(snapshot, updateExisting = false) {
       if (updateExisting && snapshot.logItem) {
         const label = `${snapshot.title} · ${snapshot.time}`;
-        const text = `用户：“${short(snapshot.text)}”；回复：“${short(snapshot.reply)}”；结果：${snapshot.nodes?.speaker?.output || "已生成"}`;
+        const text = logSummaryText(snapshot);
         snapshot.logItem.innerHTML = `<strong>${escapeHtml(label)}</strong><span>${escapeHtml(text)}</span>`;
         return;
       }
       const data = {
         title: `${snapshot.title} · ${snapshot.time}`,
-        text: `用户：“${short(snapshot.text)}”；回复：“${short(snapshot.reply)}”`,
+        text: logSummaryText(snapshot),
         nodeId: "dm",
         input: snapshot.text,
-        output: snapshot.reply,
+        output: snapshot.summary || snapshot.reply,
         cost: 0,
         snapshot
       };
@@ -2844,6 +3001,12 @@
       snapshot.logItem = item;
       logBox.prepend(item);
       while (logBox.children.length > 12) logBox.lastElementChild.remove();
+    }
+
+    function logSummaryText(snapshot) {
+      const input = snapshot.mode === "tts" ? `待合成：“${short(snapshot.reply)}”` : `输入：“${short(snapshot.text)}”`;
+      const output = snapshot.summary || snapshot.nodes?.speaker?.output || snapshot.nodes?.lm?.output || snapshot.reply || "已生成";
+      return `${input}；最终输出：${short(output)}`;
     }
 
     function addEventLog(title, text) {
