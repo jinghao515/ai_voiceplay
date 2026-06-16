@@ -4,3 +4,6 @@ app.env
 node_modules
 *.log
 server-test.pid
+server.js
+start_server.bat
+start_server.ps1
