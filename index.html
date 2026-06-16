@@ -522,7 +522,7 @@
     }
 
     .palette-list {
-      display: grid;
+      display: block;
       gap: 8px;
       align-content: start;
       max-height: 100%;
@@ -536,6 +536,7 @@
       cursor: grab;
       user-select: none;
       overflow: hidden;
+      margin-bottom: 8px;
     }
 
     .palette-node-top {
@@ -573,6 +574,7 @@
       overflow: auto;
       resize: vertical;
       scrollbar-gutter: stable;
+      box-sizing: border-box;
     }
 
     .palette-node.open .palette-info { display: block; }
@@ -837,7 +839,8 @@
       left: 50%;
       top: 108px;
       z-index: 9;
-      width: 212px;
+      width: 248px;
+      max-height: 210px;
       display: none;
       padding: 9px;
       border: 1px solid #cde0ec;
@@ -846,7 +849,10 @@
       color: #405a70;
       box-shadow: 0 14px 34px rgba(25,72,132,.16);
       transform: translateX(-50%);
-      pointer-events: none;
+      pointer-events: auto;
+      overflow: auto;
+      resize: both;
+      scrollbar-gutter: stable;
     }
 
     .stage-canvas.log-layout {
@@ -856,7 +862,8 @@
 
     .stage-canvas.log-layout .node-data {
       top: 118px;
-      width: 276px;
+      width: 320px;
+      max-height: 260px;
     }
 
     .stage-canvas.log-layout .node {
@@ -916,6 +923,41 @@
       color: var(--muted);
       font-size: 10px;
       line-height: 1.35;
+    }
+
+    .node-data-detail {
+      display: grid;
+      gap: 6px;
+      margin-top: 7px;
+      font-size: 10.5px;
+      line-height: 1.45;
+    }
+
+    .node-data-detail b {
+      color: #315070;
+    }
+
+    .node-data-detail pre {
+      max-height: 92px;
+      overflow: auto;
+      margin: 2px 0 0;
+      padding: 6px;
+      border-radius: 6px;
+      background: #f6fafc;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    .node-data audio {
+      width: 100%;
+      height: 30px;
+      margin-top: 4px;
+    }
+
+    .node-data a {
+      color: var(--blue);
+      word-break: break-all;
     }
 
     .handle {
@@ -1499,12 +1541,9 @@
     };
 
     const samples = [
-      { title: "ASR 测试文本 01", type: "TXT", text: "测试语音一：你好，我想体验语音识别流程。观察点：声音进入系统后，先经过降噪、回声消除，再提取音调、节奏、音素等特征。" },
-      { title: "ASR 测试文本 02", type: "TXT", text: "测试语音二：请帮我用温柔的声音回答问题。观察点：说话速度、环境噪声或口音变化会影响识别模型的置信度。" },
-      { title: "TTS 测试文本 01", type: "TXT", text: "欢迎来到语音交互流程实验室。文本会先被切分和分析，再加入韵律、停顿和语气，最后合成为语音。" },
-      { title: "TTS 测试文本 02", type: "TXT", text: "同一句话使用不同语音库、语速和情绪，会让听感发生明显变化。请比较清晰模式、自然模式和活泼模式的输出差异。" },
-      { title: "清晰提示音", type: "WAV", audio: "samples/asr_beep_clean.wav", text: "清晰音频示例，可用于观察输入端和预处理节点。" },
-      { title: "噪声提示音", type: "WAV", audio: "samples/asr_beep_noisy.wav", text: "带噪音频示例，可用于对比噪声鲁棒模型。" }
+      { title: "清晰语音测试", type: "ASR", audio: "samples/asr_beep_clean.wav", text: "你好，我想知道语音识别和语音合成分别做了什么。" },
+      { title: "噪声语音测试", type: "ASR", audio: "samples/asr_beep_noisy.wav", text: "教室里有一些背景声，请识别我说的关键内容：人工智能可以理解语言。" },
+      { title: "合成朗读测试", type: "TTS", text: "请用当前选择的韵律和语音库朗读这句话：同一句文字在不同语气和音色下，会给人完全不同的感受。" }
     ];
 
     const recommendedEdges = [
@@ -1731,7 +1770,6 @@
 
     document.addEventListener("click", e => {
       if (!e.target.closest(".model-pop") && !e.target.closest(".model-toggle")) hideModelPop();
-      if (!e.target.closest(".log-pop") && !e.target.closest(".log-item")) hideLogPop();
     });
 
     function bindControls() {
@@ -1925,6 +1963,10 @@
 
     function showLogPop(logData) {
       if (logData.snapshot) {
+        if (state.activeLog === logData.snapshot) {
+          hideLogPop();
+          return;
+        }
         state.activeLog = logData.snapshot;
         showSnapshotOnNodes(logData.snapshot);
         centerStageViewport(true);
@@ -1966,9 +2008,15 @@
       box.innerHTML = `
         <h4>${escapeHtml(data.title || getDef(id).title)}</h4>
         <div class="node-data-flow">
-          <div class="node-data-cell">${escapeHtml(data.input || getDef(id).input)}</div>
+          <div class="node-data-cell">${escapeHtml(shortText(data.input || getDef(id).input, 48))}</div>
           <div class="node-data-arrow">→</div>
-          <div class="node-data-cell">${escapeHtml(data.output || data.text || getDef(id).output)}</div>
+          <div class="node-data-cell">${escapeHtml(shortText(data.output || data.text || getDef(id).output, 48))}</div>
+        </div>
+        <div class="node-data-detail">
+          <div><b>完整输入</b><pre>${escapeHtml(formatNodeValue(data.input || getDef(id).input))}</pre></div>
+          <div><b>完整输出</b><pre>${escapeHtml(formatNodeValue(data.output || data.text || getDef(id).output))}</pre></div>
+          ${data.detail ? `<div><b>处理细节</b><pre>${escapeHtml(formatNodeValue(data.detail))}</pre></div>` : ""}
+          ${data.audioUrl ? `<div><b>音频结果</b><audio controls src="${escapeHtml(data.audioUrl)}"></audio><a href="${escapeHtml(data.audioUrl)}" target="_blank" rel="noreferrer">打开音频文件</a></div>` : ""}
         </div>
         <small>${escapeHtml(data.note || `配置：${configText()}；耗时：${data.cost || "-"} ms`)}</small>
       `;
@@ -2319,11 +2367,11 @@
         };
         state.recognition.onresult = event => {
           if (state.ignoreRecognition || state.isProcessingVoice) return;
-          let finalText = "";
+          let finalText = state.pendingTranscript || "";
           let interim = "";
           for (let i = event.resultIndex; i < event.results.length; i++) {
             const txt = event.results[i][0].transcript;
-            if (event.results[i].isFinal) finalText += txt;
+            if (event.results[i].isFinal) finalText += txt.trim();
             else interim += txt;
           }
           const display = finalText || interim || "正在识别...";
@@ -2336,7 +2384,11 @@
         };
         state.recognition.onerror = event => {
           state.restartingRecognition = false;
-          if (event.error === "no-speech" || event.error === "aborted") return;
+          if (event.error === "no-speech") {
+            heardSub.textContent = "暂未检测到语音，请继续说话或靠近麦克风";
+            return;
+          }
+          if (event.error === "aborted") return;
           heardSub.textContent = `识别异常：${event.error}`;
           addEventLog("语音识别异常", event.error);
         };
@@ -2344,6 +2396,7 @@
           state.recognitionActive = false;
           if (state.keepListening && !state.restartingRecognition && !state.isProcessingVoice) {
             state.restartingRecognition = true;
+            heardSub.textContent = "识别服务短暂停止，正在自动恢复监听";
             setTimeout(() => {
               state.restartingRecognition = false;
               startRecognition(false);
@@ -2386,7 +2439,13 @@
         state.recognition.start();
       } catch (err) {
         stopRecognition(false);
-        addEventLog("语音识别启动失败", err.message || "识别服务未启动。");
+        state.restartingRecognition = false;
+        if (/already|started/i.test(err.message || "")) {
+          state.recognitionActive = true;
+          heardSub.textContent = "识别服务已在运行，请直接说话";
+        } else {
+          addEventLog("语音识别启动失败", err.message || "识别服务未启动。");
+        }
       }
     }
 
@@ -2466,7 +2525,8 @@
       if (!reply) reply = makeReply(text);
       await runFlow(text, reply, replySource);
       addMessage("ai", reply);
-      await speak(reply);
+      const speechResult = await speak(reply);
+      attachSpeechResultToLatestSnapshot(speechResult);
     }
 
     function makeReply(text) {
@@ -2505,6 +2565,8 @@
         time: new Date().toLocaleTimeString(),
         text: userText,
         reply: replyText,
+        replySource,
+        config: configText(),
         nodes: dataByNode
       };
       state.flowSnapshots.unshift(snapshot);
@@ -2530,6 +2592,7 @@
       packet.classList.remove("show");
       clearActive();
       addFlowLog(snapshot);
+      return snapshot;
     }
 
     function buildDataMap(userText, replyText, replySource = "本地规则") {
@@ -2537,6 +2600,15 @@
       const prosody = configOptions.prosody.selected;
       const library = configOptions.library.selected;
       const ttsProfile = currentTtsProfile();
+      const cleanText = normalizeText(userText);
+      const tokens = segmentText(replyText);
+      const pinyinLike = tokens.map(token => guessPinyinLike(token));
+      const prosodyMarks = tokens.map((token, index) => ({
+        token,
+        pause: index === tokens.length - 1 ? "长停顿" : /[，。！？；]/.test(token) ? "中停顿" : "短停顿",
+        stress: index % 4 === 0 ? "轻重音" : "自然"
+      }));
+      const ttsInstruction = `${selectedOption("library").name}；${selectedOption("prosody").name}：${ttsProfile.prosodyLabel}`;
       const featureText = {
         clean: ["清晰语音特征", "置信度 92% / 安静环境快"],
         noise: ["抗噪频谱特征", "置信度 94% / 杂音关键词稳定"],
@@ -2559,25 +2631,30 @@
         output,
         summary,
         note,
+        detail: "",
         cost
       });
-      return {
-        mic: make("mic", "空气声波", "PCM 音频流", "声波被采集成数字音频", "麦克风输入形成连续波形。", 80),
-        vad: make("vad", "连续音频流", "有效语音片段", "静音被切掉，只保留说话片段", "端点检测判断开始和结束。", 96),
-        pre: make("pre", "含噪音频", "干净波形", "降噪、回声消除、音量归一", "预处理让后续识别更稳定。", 132),
-        feat: make("feat", "音频波形", featureText[0], `使用${featureText[0]}：${featureText[1]}`, selectedOption("feature").desc, 168),
-        am: make("am", featureText[0], "候选拼音/音素", `声学匹配：${featureText[1]}`, "声学模型把特征对应到发音候选。", 210),
-        lm: make("lm", "候选拼音序列", `“${short(userText)}”`, "语言模型选择最合理文字", "结合上下文减少同音词错误。", 185),
-        nlu: make("nlu", `“${short(userText)}”`, "意图与关键词", "理解用户问题", "本地演示会提取关键词；接入豆包后可做更强理解。", 145),
-        dm: make("dm", "意图 + 历史", "回复计划", `选择回答策略：${replySource}`, "普通问题正常回答，课程问题补充流程说明。", 130),
-        nlg: make("nlg", "回复计划", `“${short(replyText)}”`, `生成自然语言回复：${replySource}`, replySource === "本地规则" ? "未配置或调用失败时使用本地规则回复。" : "由 DeepSeek 对话模型生成回复。", 160),
-        text: make("text", `“${short(replyText)}”`, "待处理文本", "文本进入 TTS", "准备进行读音和韵律处理。", 90),
-        lang: make("lang", "待处理文本", "读音与词序列", "分词、多音字与词典规则", "把文字转为可朗读的符号序列。", 126),
-        prosody: make("prosody", "读音序列", prosodyText, `韵律处理：${prosodyText}`, `${selectedOption("prosody").desc} 参数：语速 ${ttsProfile.rate.toFixed(2)}，音高 ${ttsProfile.pitch.toFixed(2)}。`, 150),
-        voice: make("voice", "韵律标注文本", voiceText, `选择${voiceText}`, `${selectedOption("library").desc} 当前朗读会按“${ttsProfile.libraryLabel}”调整浏览器 TTS。`, 140),
-        unit: make("unit", "韵律 + 音色单元", "合成波形", "声音单元拼接成连续语音", "把多个语音片段平滑连接。", 190),
-        speaker: make("speaker", "合成波形", "扬声器声音", "播放最终语音", "用户听到 AI 的回答。", 80)
+      const map = {
+        mic: make("mic", "空气声波", `PCM 音频流：16kHz/mono；估计时长 ${estimateDuration(userText)}s`, "声波被采集成数字音频", "麦克风输入形成连续波形。", 80),
+        vad: make("vad", `PCM 音频流：${userText}`, `有效语音片段：${cleanText}`, "静音被切掉，只保留说话片段", "端点检测判断开始和结束。", 96),
+        pre: make("pre", cleanText, normalizeText(cleanText), "降噪、回声消除、音量归一", "预处理让后续识别更稳定。", 132),
+        feat: make("feat", normalizeText(cleanText), `${featureText[0]}：${JSON.stringify(makeFeatureVector(cleanText))}`, `使用${featureText[0]}：${featureText[1]}`, selectedOption("feature").desc, 168),
+        am: make("am", featureText[0], `候选发音：${makeCandidatePhones(cleanText).join(" / ")}`, `声学匹配：${featureText[1]}`, "声学模型把特征对应到发音候选。", 210),
+        lm: make("lm", makeCandidatePhones(cleanText).join(" / "), cleanText, "语言模型选择最合理文字", "结合上下文减少同音词错误。", 185),
+        nlu: make("nlu", cleanText, JSON.stringify(extractIntent(cleanText), null, 2), "理解用户问题", "提取意图、关键词和课堂相关实体。", 145),
+        dm: make("dm", `意图 + 历史：${cleanText}`, `回复策略：${replySource}；配置：${configText()}`, `选择回答策略：${replySource}`, "普通问题正常回答，课程问题补充流程说明。", 130),
+        nlg: make("nlg", `回复策略：${replySource}`, replyText, `生成自然语言回复：${replySource}`, replySource === "本地规则" ? "未配置或调用失败时使用本地规则回复。" : "由 DeepSeek 对话模型生成回复。", 160),
+        text: make("text", replyText, `待处理文本：${replyText}`, "文本进入 TTS", "准备进行读音和韵律处理。", 90),
+        lang: make("lang", replyText, JSON.stringify({ segments: tokens, pronunciation: pinyinLike }, null, 2), "分词、多音字与词典规则", "把文字转为可朗读的符号序列。", 126),
+        prosody: make("prosody", JSON.stringify({ segments: tokens, pronunciation: pinyinLike }, null, 2), JSON.stringify({ style: prosodyText, marks: prosodyMarks }, null, 2), `韵律处理：${prosodyText}`, `${selectedOption("prosody").desc} 参数：语速 ${ttsProfile.rate.toFixed(2)}，音高 ${ttsProfile.pitch.toFixed(2)}。`, 150),
+        voice: make("voice", JSON.stringify({ style: prosodyText, marks: prosodyMarks }, null, 2), `音色：${voiceText}；指令：${ttsInstruction}`, `选择${voiceText}`, selectedOption("library").desc, 140),
+        unit: make("unit", `文本：${replyText}\n指令：${ttsInstruction}`, "等待云端 TTS 返回音频文件...", "声音单元拼接成连续语音", "云端 TTS 会返回音频 URL；若失败则回退浏览器朗读。", 190),
+        speaker: make("speaker", "合成音频文件", "等待播放结果...", "播放最终语音", "用户听到 AI 的回答。", 80)
       };
+      Object.entries(map).forEach(([id, data]) => {
+        data.detail = makeNodeDetail(id, data, { userText, replyText, replySource, tokens, pinyinLike, prosodyMarks, ttsInstruction });
+      });
+      return map;
     }
 
     function hasRecommendedFlow() {
@@ -2627,8 +2704,14 @@
       if (voice) utter.voice = voice;
       addEventLog("语音合成参数", `${profile.prosodyLabel}；${profile.libraryLabel}；语速 ${profile.rate.toFixed(2)}，音高 ${profile.pitch.toFixed(2)}；浏览器音色 ${voice ? voice.name : "默认"}。`);
       return new Promise(resolve => {
-        utter.onend = resolve;
-        utter.onerror = resolve;
+        const result = {
+          provider: "browser",
+          voice: voice ? voice.name : "默认",
+          audioUrl: "",
+          detail: `浏览器 SpeechSynthesis 朗读；语速 ${profile.rate.toFixed(2)}；音高 ${profile.pitch.toFixed(2)}。`
+        };
+        utter.onend = () => resolve(result);
+        utter.onerror = () => resolve(result);
         speechSynthesis.speak(utter);
       });
     }
@@ -2659,7 +2742,14 @@
         addEventLog("云端语音合成", `${data.provider || state.api.ttsProvider}；音色 ${data.voice || selectedOption("library").name}；${profile.prosodyLabel}。`);
         const audio = new Audio(src);
         return new Promise(resolve => {
-          audio.onended = resolve;
+          const result = {
+            provider: data.provider || state.api.ttsProvider,
+            voice: data.voice || selectedOption("library").name,
+            audioUrl: src,
+            instructions: data.instructions || "",
+            detail: `云端 TTS 已返回音频文件。模型：${data.model || state.api.ttsModel || "-"}；音色：${data.voice || "-"}。`
+          };
+          audio.onended = () => resolve(result);
           audio.onerror = () => {
             addEventLog("云端 TTS 播放失败", "已回退浏览器朗读。");
             speakWithBrowserTts(text).then(resolve);
@@ -2685,10 +2775,36 @@
       if (voice) utter.voice = voice;
       addEventLog("浏览器语音合成", `${profile.prosodyLabel}；${profile.libraryLabel}；语速 ${profile.rate.toFixed(2)}，音高 ${profile.pitch.toFixed(2)}；浏览器音色 ${voice ? voice.name : "默认"}。`);
       return new Promise(resolve => {
-        utter.onend = resolve;
-        utter.onerror = resolve;
+        const result = {
+          provider: "browser",
+          voice: voice ? voice.name : "默认",
+          audioUrl: "",
+          detail: `浏览器 SpeechSynthesis 朗读；语速 ${profile.rate.toFixed(2)}；音高 ${profile.pitch.toFixed(2)}。`
+        };
+        utter.onend = () => resolve(result);
+        utter.onerror = () => resolve(result);
         speechSynthesis.speak(utter);
       });
+    }
+
+    function attachSpeechResultToLatestSnapshot(result) {
+      if (!result || !state.flowSnapshots.length) return;
+      const snapshot = state.flowSnapshots[0];
+      const unit = snapshot.nodes?.unit;
+      const speaker = snapshot.nodes?.speaker;
+      if (unit) {
+        unit.output = result.audioUrl ? `音频文件 URL：${result.audioUrl}` : result.detail;
+        unit.audioUrl = result.audioUrl || "";
+        unit.detail = `${unit.detail || ""}\n实际合成结果：${result.detail || ""}\n${result.instructions ? `云端指令：${result.instructions}` : ""}`.trim();
+      }
+      if (speaker) {
+        speaker.input = result.audioUrl || "浏览器朗读音频流";
+        speaker.output = `已播放：${result.provider || "browser"} / ${result.voice || "默认音色"}`;
+        speaker.audioUrl = result.audioUrl || "";
+        speaker.detail = `最终播放结果已记录。${result.audioUrl ? `音频文件：${result.audioUrl}` : result.detail}`;
+      }
+      addFlowLog(snapshot, true);
+      if (state.activeLog === snapshot) showSnapshotOnNodes(snapshot);
     }
 
     function addMessage(role, text) {
@@ -2701,7 +2817,13 @@
       chatScroll.scrollTop = chatScroll.scrollHeight;
     }
 
-    function addFlowLog(snapshot) {
+    function addFlowLog(snapshot, updateExisting = false) {
+      if (updateExisting && snapshot.logItem) {
+        const label = `${snapshot.title} · ${snapshot.time}`;
+        const text = `用户：“${short(snapshot.text)}”；回复：“${short(snapshot.reply)}”；结果：${snapshot.nodes?.speaker?.output || "已生成"}`;
+        snapshot.logItem.innerHTML = `<strong>${escapeHtml(label)}</strong><span>${escapeHtml(text)}</span>`;
+        return;
+      }
       const data = {
         title: `${snapshot.title} · ${snapshot.time}`,
         text: `用户：“${short(snapshot.text)}”；回复：“${short(snapshot.reply)}”`,
@@ -2719,6 +2841,7 @@
         e.stopPropagation();
         showLogPop(data);
       });
+      snapshot.logItem = item;
       logBox.prepend(item);
       while (logBox.children.length > 12) logBox.lastElementChild.remove();
     }
@@ -2747,6 +2870,80 @@
 
     function short(text) {
       return text.length > 24 ? `${text.slice(0, 24)}...` : text;
+    }
+
+    function shortText(text, limit = 36) {
+      const value = String(text || "").replace(/\s+/g, " ");
+      return value.length > limit ? `${value.slice(0, limit)}...` : value;
+    }
+
+    function formatNodeValue(value) {
+      if (typeof value === "string") return value;
+      return JSON.stringify(value, null, 2);
+    }
+
+    function normalizeText(text) {
+      return String(text || "").replace(/\s+/g, " ").trim();
+    }
+
+    function estimateDuration(text) {
+      return Math.max(1.2, Math.min(12, normalizeText(text).length / 4.5)).toFixed(1);
+    }
+
+    function segmentText(text) {
+      const matches = String(text || "").match(/[\u4e00-\u9fa5A-Za-z0-9]+|[，。！？；：,.!?;:]/g);
+      return matches && matches.length ? matches : [String(text || "")];
+    }
+
+    function guessPinyinLike(token) {
+      if (/^[，。！？；：,.!?;:]$/.test(token)) return token;
+      if (/^[A-Za-z0-9]+$/.test(token)) return token.toLowerCase();
+      return Array.from(token).map(ch => /[\u4e00-\u9fa5]/.test(ch) ? `${ch}(读音)` : ch).join(" ");
+    }
+
+    function makeFeatureVector(text) {
+      const length = normalizeText(text).length || 1;
+      return {
+        durationSec: Number(estimateDuration(text)),
+        avgEnergy: Number((0.54 + Math.min(length, 30) / 100).toFixed(2)),
+        pitchContour: ["上升", "平稳", length % 2 ? "轻微下降" : "轻微上扬"],
+        syllableCount: Math.max(1, Math.round(length * 0.78))
+      };
+    }
+
+    function makeCandidatePhones(text) {
+      return segmentText(text).filter(token => !/^[，。！？；：,.!?;:]$/.test(token)).slice(0, 8).map(token => `${token} -> ${guessPinyinLike(token)}`);
+    }
+
+    function extractIntent(text) {
+      const keywords = segmentText(text).filter(token => /[\u4e00-\u9fa5A-Za-z0-9]/.test(token)).slice(0, 8);
+      return {
+        intent: /天气|下雨|气温/.test(text) ? "查询天气" : /识别|合成|流程|节点/.test(text) ? "学习语音流程" : "普通对话",
+        keywords,
+        originalText: text
+      };
+    }
+
+    function makeNodeDetail(id, data, context) {
+      const common = `节点：${data.title}\n配置：${configText()}\n耗时：${data.cost} ms`;
+      const extra = {
+        mic: `采样说明：课堂演示按 16kHz 单声道 PCM 展示，真实浏览器音频由 Web Speech API 接管。\n原始文本代理：${context.userText}`,
+        vad: `VAD 规则：检测到连续语音后保留有效片段，静音段从展示数据中移除。`,
+        pre: `预处理：去除首尾空白、合并多余空格、模拟降噪和音量归一。`,
+        feat: `特征方法：${selectedOption("feature").name}\n影响：${selectedOption("feature").desc}`,
+        am: `声学模型输出多个候选发音，再交给语言模型选择最合理文字。`,
+        lm: `语言模型结合上下文把候选发音恢复成文本：${context.userText}`,
+        nlu: `意图识别结果用于决定对话策略。`,
+        dm: `回复来源：${context.replySource}`,
+        nlg: `完整回复文本已生成并进入 TTS 链路。`,
+        text: `待朗读文本保持完整，不再截断。`,
+        lang: `分段结果：${context.tokens.join(" | ")}\n读音序列：${context.pinyinLike.join(" | ")}`,
+        prosody: `韵律标注：${JSON.stringify(context.prosodyMarks, null, 2)}`,
+        voice: `音色与情绪指令：${context.ttsInstruction}`,
+        unit: `等待 speak() 调用云端 TTS 后写入真实音频 URL。`,
+        speaker: `等待音频播放后写入最终播放结果。`
+      }[id] || "";
+      return `${common}\n${extra}`;
     }
 
     function wait(ms) {
